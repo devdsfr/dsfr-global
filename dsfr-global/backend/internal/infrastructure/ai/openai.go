@@ -24,7 +24,10 @@ type OpenAIClient struct {
 	reasoningEffort string
 	// vision reports whether the provider can read images/PDFs.
 	vision bool
-	http   *http.Client
+	// legacyMaxTokens sends the limit as "max_tokens" for providers that do not
+	// accept OpenAI's newer "max_completion_tokens" (DeepSeek).
+	legacyMaxTokens bool
+	http            *http.Client
 }
 
 // NewOpenAIClient builds a client. apiKey may be empty; calls will then fail
@@ -65,12 +68,33 @@ func NewGroqClient(apiKey, model string) *OpenAIClient {
 	}
 }
 
+// NewDeepSeekClient builds a client for DeepSeek's OpenAI-compatible API.
+// Thinking is on by default there and makes every call several times slower,
+// so it is turned off ("none"): the prompts here ask for structured JSON, which
+// the plain model handles well. Text only — DeepSeek does not read images.
+func NewDeepSeekClient(apiKey, model string) *OpenAIClient {
+	if model == "" {
+		model = "deepseek-flash"
+	}
+	return &OpenAIClient{
+		apiKey:          apiKey,
+		model:           model,
+		endpoint:        "https://api.deepseek.com/chat/completions",
+		name:            "deepseek",
+		reasoningEffort: "none",
+		vision:          false,
+		legacyMaxTokens: true,
+		http:            &http.Client{Timeout: 120 * time.Second},
+	}
+}
+
 // Configured reports whether the client has an API key.
 func (c *OpenAIClient) Configured() bool { return c.apiKey != "" }
 
 type openAIRequest struct {
 	Model               string          `json:"model"`
-	MaxCompletionTokens int             `json:"max_completion_tokens"`
+	MaxCompletionTokens int             `json:"max_completion_tokens,omitempty"`
+	MaxTokens           int             `json:"max_tokens,omitempty"`
 	Messages            []openAIMessage `json:"messages"`
 	ReasoningEffort     string          `json:"reasoning_effort,omitempty"`
 }
@@ -96,12 +120,17 @@ func (c *OpenAIClient) Complete(ctx context.Context, prompt string, maxTokens in
 	if !c.Configured() {
 		return "", ErrNotConfigured
 	}
-	return c.send(ctx, openAIRequest{
-		Model:               c.model,
-		MaxCompletionTokens: maxTokens,
-		Messages:            []openAIMessage{{Role: "user", Content: prompt}},
-		ReasoningEffort:     c.reasoningEffort,
-	})
+	req := openAIRequest{
+		Model:           c.model,
+		Messages:        []openAIMessage{{Role: "user", Content: prompt}},
+		ReasoningEffort: c.reasoningEffort,
+	}
+	if c.legacyMaxTokens {
+		req.MaxTokens = maxTokens
+	} else {
+		req.MaxCompletionTokens = maxTokens
+	}
+	return c.send(ctx, req)
 }
 
 // maxRateLimitWait bounds how long a request will wait out a per-minute limit.

@@ -75,3 +75,32 @@ func TestSanitizeModelAcceptsNamespacedGroqModel(t *testing.T) {
 		t.Fatalf("got %q", got)
 	}
 }
+
+func TestDeepSeekSendsMaxTokensAndDisablesThinking(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&body)
+		if body["model"] != "deepseek-flash" || body["reasoning_effort"] != "none" {
+			t.Errorf("unexpected payload: %v", body)
+		}
+		if body["max_tokens"] != float64(100) {
+			t.Errorf("max_tokens = %v", body["max_tokens"])
+		}
+		if _, ok := body["max_completion_tokens"]; ok {
+			t.Errorf("max_completion_tokens must not be sent to DeepSeek: %v", body)
+		}
+		_, _ = w.Write([]byte(`{"choices":[{"message":{"content":"ok"}}]}`))
+	}))
+	defer srv.Close()
+
+	c, err := ForProvider("deepseek", "sk-test", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ds := c.(*OpenAIClient)
+	ds.endpoint = srv.URL
+	got, err := ds.Complete(context.Background(), "hi", 100)
+	if err != nil || got != "ok" {
+		t.Fatalf("got %q, %v", got, err)
+	}
+}

@@ -18,6 +18,7 @@ var DefaultModels = map[string]string{
 	"anthropic": "claude-haiku-4-5-20251001",
 	"gemini":    "gemini-flash-latest",
 	"groq":      "openai/gpt-oss-120b",
+	"deepseek":  "deepseek-flash",
 }
 
 // Model names always start with a letter (gpt-4o-mini, claude-…, gemini-…).
@@ -48,6 +49,8 @@ func ForProvider(provider, apiKey, model string) (Completer, error) {
 		return NewGeminiClient(apiKey, model), nil
 	case "groq":
 		return NewGroqClient(apiKey, model), nil
+	case "deepseek":
+		return NewDeepSeekClient(apiKey, model), nil
 	default:
 		return nil, fmt.Errorf("unknown AI provider %q", provider)
 	}

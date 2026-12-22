@@ -31,7 +31,7 @@ interface ProviderOption {
         <div class="card mb-6 border-l-4 border-l-emerald-500">
           <p class="text-sm">
             <span class="text-emerald-400">✓ Connected:</span>
-            <span class="font-medium capitalize"> {{ current()!.provider }}</span>
+            <span class="font-medium"> {{ providerLabel(current()!.provider) }}</span>
             <span class="text-gray-400"> · key {{ current()!.masked_key }}</span>
             @if (current()!.model) {
               <span class="text-gray-400"> · model {{ current()!.model }}</span>
@@ -43,7 +43,7 @@ interface ProviderOption {
       <form [formGroup]="form" (ngSubmit)="save()" class="card space-y-5">
         <div>
           <label class="label">Provider</label>
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             @for (p of providers; track p.id) {
               <button type="button"
                       (click)="selectProvider(p.id)"
@@ -105,6 +105,9 @@ export class AiSettingsComponent implements OnInit {
     { id: 'gemini', label: 'Google Gemini', keyHint: 'AIza...', defaultModel: 'gemini-flash-latest',
       consoleUrl: 'https://aistudio.google.com',
       note: 'Free plan is small (~20 requests/day per model). Reads screenshots and PDFs.' },
+    { id: 'deepseek', label: 'DeepSeek', keyHint: 'sk-...', defaultModel: 'deepseek-flash',
+      consoleUrl: 'https://platform.deepseek.com/api_keys',
+      note: 'Paid but very cheap — a few dollars of credit lasts a long time. Text only — it cannot read screenshots or PDFs (paste the text instead).' },
     { id: 'openai', label: 'OpenAI', keyHint: 'sk-...', defaultModel: 'gpt-4o-mini',
       consoleUrl: 'https://platform.openai.com', note: 'Paid — the account needs credits.' },
     { id: 'anthropic', label: 'Anthropic', keyHint: 'sk-ant-...', defaultModel: 'claude-haiku-4.5',
@@ -121,6 +124,12 @@ export class AiSettingsComponent implements OnInit {
     api_key: ['', [Validators.required, Validators.minLength(20)]],
     model: ['']
   });
+
+  /** Display name without the "(free)" suffix, e.g. "DeepSeek", "Groq". */
+  providerLabel(id: string): string {
+    const label = this.providers.find((p) => p.id === id)?.label ?? id;
+    return label.replace(/\s*\(.*\)$/, '');
+  }
 
   selectedProvider(): ProviderOption {
     return this.providers.find((p) => p.id === this.form.value.provider) ?? this.providers[0];
@@ -143,6 +152,9 @@ export class AiSettingsComponent implements OnInit {
     }
     if (provider === 'groq' && !api_key.startsWith('gsk_')) {
       return 'Groq API keys start with "gsk_".';
+    }
+    if (provider === 'deepseek' && !api_key.startsWith('sk-')) {
+      return 'DeepSeek API keys start with "sk-".';
     }
     if (provider === 'openai' && !api_key.startsWith('sk-')) {
       return 'OpenAI API keys start with "sk-".';
