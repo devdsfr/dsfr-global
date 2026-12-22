@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"strings"
 	"time"
@@ -29,7 +31,10 @@ func NewGeminiClient(apiKey, model string) *GeminiClient {
 		apiKey:  apiKey,
 		model:   model,
 		baseURL: "https://generativelanguage.googleapis.com/v1beta/models",
-		http:    &http.Client{Timeout: 90 * time.Second},
+		// No client-wide timeout: each attempt gets its own deadline in
+		// generateWithFallback, so a slow main model still leaves time for
+		// the lite fallback.
+		http: &http.Client{},
 	}
 }
 
@@ -162,23 +167,54 @@ func isOverloadError(err error) bool {
 // overloadRetryDelay is the pause before retrying an overloaded model.
 var overloadRetryDelay = 2 * time.Second
 
+// Per-attempt deadlines. Thinking models under load can sit for minutes
+// without sending a byte; waiting 90s and then failing is the worst outcome.
+// The main model gets a generous window, then the lite model (much faster)
+// gets its own, so the whole call stays around two minutes at most.
+var (
+	mainAttemptTimeout     = 70 * time.Second
+	fallbackAttemptTimeout = 50 * time.Second
+)
+
+// isTimeoutError recognises an attempt that ran out of time waiting for Google.
+func isTimeoutError(err error) bool {
+	if err == nil {
+		return false
+	}
+	if errors.Is(err, context.DeadlineExceeded) {
+		return true
+	}
+	var netErr net.Error
+	return errors.As(err, &netErr) && netErr.Timeout()
+}
+
 // generateWithFallback calls the configured model. On a temporary overload it
-// waits briefly and retries once; if the model is still overloaded or its
-// quota is spent, it retries once on the lite model.
+// waits briefly and retries once; if the model is still overloaded, timed out
+// or its quota is spent, it retries once on the lite model.
 func (c *GeminiClient) generateWithFallback(ctx context.Context, payload any) (string, error) {
-	text, err := c.generate(ctx, c.model, payload)
+	text, err := c.attempt(ctx, c.model, payload, mainAttemptTimeout)
 	if isOverloadError(err) {
 		select {
 		case <-time.After(overloadRetryDelay):
 		case <-ctx.Done():
 			return "", ctx.Err()
 		}
-		text, err = c.generate(ctx, c.model, payload)
+		text, err = c.attempt(ctx, c.model, payload, mainAttemptTimeout)
 	}
-	if (isQuotaError(err) || isOverloadError(err)) && c.model != geminiFallbackModel {
-		fallbackText, fallbackErr := c.generate(ctx, geminiFallbackModel, payload)
+	// The caller gave up (user closed the page, request cancelled): stop here.
+	if ctx.Err() != nil {
+		return "", ctx.Err()
+	}
+	retryable := isQuotaError(err) || isOverloadError(err) || isTimeoutError(err)
+	if retryable && c.model != geminiFallbackModel {
+		fallbackText, fallbackErr := c.attempt(ctx, geminiFallbackModel, payload, fallbackAttemptTimeout)
 		if fallbackErr == nil {
 			return fallbackText, nil
+		}
+		if isTimeoutError(fallbackErr) || isTimeoutError(err) {
+			return "", fmt.Errorf("gemini api: Google took too long to answer (on both %s and %s) — "+
+				"it is usually a temporary slowdown: try again in a minute, or switch to Groq (free) in AI Settings",
+				c.model, geminiFallbackModel)
 		}
 		if isOverloadError(fallbackErr) || isOverloadError(err) {
 			return "", fmt.Errorf("gemini api: Google's servers are overloaded right now (on both %s and %s) — "+
@@ -192,7 +228,18 @@ func (c *GeminiClient) generateWithFallback(ctx context.Context, payload any) (s
 		}
 		return "", fallbackErr
 	}
+	if isTimeoutError(err) {
+		return "", fmt.Errorf("gemini api: Google took too long to answer on %s — "+
+			"try again in a minute, or switch to Groq (free) in AI Settings", c.model)
+	}
 	return text, err
+}
+
+// attempt runs one generate call under its own deadline.
+func (c *GeminiClient) attempt(ctx context.Context, model string, payload any, timeout time.Duration) (string, error) {
+	attemptCtx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	return c.generate(attemptCtx, model, payload)
 }
 
 // generate performs one generateContent call against the given model.
