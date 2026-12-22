@@ -2,6 +2,7 @@ import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 
 import { PracticeService } from '../../core/services/practice.service';
+import { AITestResult } from '../../core/models/practice.model';
 
 interface ProviderOption {
   id: string;
@@ -28,15 +29,51 @@ interface ProviderOption {
       </header>
 
       @if (current()) {
-        <div class="card mb-6 border-l-4 border-l-emerald-500">
+        <div class="card mb-6 border-l-4" [class]="testResult() && !testResult()!.ok ? 'border-l-red-500' : 'border-l-emerald-500'">
           <p class="text-sm">
-            <span class="text-emerald-400">✓ Connected:</span>
+            <span class="text-gray-300">🔑 Saved:</span>
             <span class="font-medium"> {{ providerLabel(current()!.provider) }}</span>
             <span class="text-gray-400"> · key {{ current()!.masked_key }}</span>
             @if (current()!.model) {
               <span class="text-gray-400"> · model {{ current()!.model }}</span>
             }
           </p>
+
+          <div class="mt-4 flex flex-col sm:flex-row sm:items-center gap-3">
+            <button type="button" class="shrink-0 rounded-lg border border-surface-border px-4 py-2 text-sm text-gray-200 hover:border-brand transition-colors disabled:opacity-50"
+                    (click)="test()" [disabled]="testing()">
+              {{ testing() ? 'Testing…' : '⚡ Test connection' }}
+            </button>
+            <div aria-live="polite" class="text-sm min-w-0">
+              @if (testing()) {
+                <span class="text-gray-400">Sending a test message to {{ providerLabel(current()!.provider) }}…</span>
+              } @else if (testResult()) {
+                @if (testResult(); as t) {
+                  @if (t.ok) {
+                    <span class="text-emerald-400">✓ Working</span>
+                    <span class="text-gray-400"> — {{ providerLabel(t.provider) || 'Server AI' }} · {{ t.model || 'default model' }} answered in {{ seconds(t.latency_ms) }}s</span>
+                  } @else {
+                    <span class="text-red-400 break-words">✗ Not working — {{ t.error }}</span>
+                  }
+                }
+              }
+            </div>
+          </div>
+          @if (testResult()?.model_ignored) {
+            <p class="text-xs text-amber-300/90 mt-2">
+              The saved model "{{ current()!.model }}" is not a valid model name, so {{ testResult()!.model }} was used.
+              Leave the Model field empty and save again to clear it.
+            </p>
+          }
+          @if (testResult(); as t) {
+            @if (!t.ok && t.error && isAuthError(t.error)) {
+              <p class="text-xs text-gray-400 mt-2">
+                The provider rejected the key. Check that it is active and copied in full at
+                <a [href]="consoleFor(t.provider)" target="_blank" rel="noopener" class="text-brand hover:text-brand-hover">{{ consoleFor(t.provider) }}</a>,
+                then paste it again below.
+              </p>
+            }
+          }
         </div>
       }
 
@@ -117,6 +154,8 @@ export class AiSettingsComponent implements OnInit {
   readonly saving = signal(false);
   readonly saved = signal(false);
   readonly error = signal<string | null>(null);
+  readonly testing = signal(false);
+  readonly testResult = signal<AITestResult | null>(null);
   readonly current = signal<{ provider: string; masked_key: string; model: string } | null>(null);
 
   readonly form = this.fb.nonNullable.group({
@@ -177,6 +216,36 @@ export class AiSettingsComponent implements OnInit {
     });
   }
 
+  test(): void {
+    this.testing.set(true);
+    this.testResult.set(null);
+    this.practice.testAI().subscribe({
+      next: (r) => {
+        this.testing.set(false);
+        this.testResult.set(r);
+      },
+      error: (err) => {
+        this.testing.set(false);
+        this.testResult.set({
+          ok: false, source: 'none', provider: '', model: '', model_ignored: false, latency_ms: 0,
+          error: err.error?.error ?? 'Could not reach the server.'
+        });
+      }
+    });
+  }
+
+  seconds(ms: number): string {
+    return (ms / 1000).toFixed(1);
+  }
+
+  isAuthError(message: string): boolean {
+    return /auth|invalid.*key|api key|unauthori[sz]ed|permission|401|403/i.test(message);
+  }
+
+  consoleFor(provider: string): string {
+    return this.providers.find((p) => p.id === provider)?.consoleUrl ?? '';
+  }
+
   save(): void {
     if (this.form.invalid) return;
     this.saving.set(true);
@@ -188,6 +257,8 @@ export class AiSettingsComponent implements OnInit {
         this.saved.set(true);
         this.current.set({ provider: s.provider, masked_key: s.masked_key, model: s.model });
         this.form.patchValue({ api_key: '' });
+        // Saving only stores the key; testing proves the provider accepts it.
+        this.test();
       },
       error: (err) => {
         this.saving.set(false);

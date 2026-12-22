@@ -306,3 +306,15 @@ export interface CoachMessage {
   content: string;
   created_at: string;
 }
+
+/** Result of POST /ai-settings/test — a real call through the configured AI. */
+export interface AITestResult {
+  ok: boolean;
+  source: 'user' | 'server' | 'none';
+  provider: string;
+  model: string;
+  model_ignored: boolean;
+  latency_ms: number;
+  reply?: string;
+  error?: string;
+}

@@ -115,7 +115,7 @@ A IA entra só onde precisa de criatividade e conhecimento de mundo:
 - GAP Analysis (parte técnica)
 - Conversa com o Coach
 
-**Bring Your Own Key (BYOK).** Cada usuário cadastra a própria chave, e ela é gravada **criptografada com AES-256-GCM**. A API nunca devolve a chave completa — só mascarada (`••••••••abcd`). Provedores suportados: Groq (`openai/gpt-oss-120b`, grátis), Gemini (`gemini-flash-latest`), DeepSeek (`deepseek-flash`, pensamento desligado para ser rápido), OpenAI (`gpt-4o-mini`) e Anthropic (`claude-haiku-4.5`). Se o usuário não tiver chave, o sistema cai na chave do servidor, se houver; senão devolve 503 com mensagem clara.
+**Bring Your Own Key (BYOK).** Cada usuário cadastra a própria chave, e ela é gravada **criptografada com AES-256-GCM**. A API nunca devolve a chave completa — só mascarada (`••••••••abcd`). Provedores suportados: Groq (`openai/gpt-oss-120b`, grátis), Gemini (`gemini-flash-latest`), DeepSeek (`deepseek-flash`, pensamento desligado para ser rápido), OpenAI (`gpt-4o-mini`) e Anthropic (`claude-haiku-4.5`). O botão **Test connection** do AI Settings (e o salvamento, automaticamente) manda uma mensagem mínima pelo mesmo caminho que as outras telas usam e mostra se funcionou, o modelo realmente chamado e o tempo de resposta. Se a chave for recusada, aponta o painel do provedor; se o modelo salvo não for um nome válido (um número de projeto, por exemplo), avisa que o padrão foi usado. Se o usuário não tiver chave, o sistema cai na chave do servidor, se houver; senão devolve 503 com mensagem clara.
 
 ### O que o sistema deliberadamente não faz
 
@@ -220,7 +220,7 @@ GET  /scores                      GET  /scores/topics
 ```
 POST /prep/generate      GET /prep/:jobId
 POST|GET /debrief
-GET|PUT /ai-settings
+GET|PUT /ai-settings      POST /ai-settings/test
 ```
 
 **GAP, Journey e Coach**

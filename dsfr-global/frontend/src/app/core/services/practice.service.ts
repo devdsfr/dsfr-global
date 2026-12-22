@@ -3,7 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { environment } from '../../../environments/environment';
-import { AISettings, CoachMessage, Debrief, GapReport, Journey, Evaluation, Interview, InterviewFocus, Job, JobInput, MatchAnalysis, PracticeSession, PrepPack, Resume, Scores, SessionScore, Tailoring, Topic, TopicScore } from '../models/practice.model';
+import { AISettings, AITestResult, CoachMessage, Debrief, GapReport, Journey, Evaluation, Interview, InterviewFocus, Job, JobInput, MatchAnalysis, PracticeSession, PrepPack, Resume, Scores, SessionScore, Tailoring, Topic, TopicScore } from '../models/practice.model';
 
 /** Resume, target job and AI interview scripts. */
 @Injectable({ providedIn: 'root' })
@@ -147,6 +147,11 @@ export class PracticeService {
 
   getAISettings(): Observable<AISettings> {
     return this.http.get<AISettings>(`${this.api}/ai-settings`);
+  }
+
+  /** Sends a tiny prompt through the saved provider to check it really answers. */
+  testAI(): Observable<AITestResult> {
+    return this.http.post<AITestResult>(`${this.api}/ai-settings/test`, {});
   }
 
   saveAISettings(payload: { provider: string; api_key: string; model: string }): Observable<AISettings> {

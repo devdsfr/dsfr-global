@@ -116,3 +116,18 @@ func (h *PracticeHandler) ClearCoach(c *gin.Context) {
 func coachJSON(m *career.CoachMessage) gin.H {
 	return gin.H{"id": m.ID.String(), "role": m.Role, "content": m.Content, "created_at": m.CreatedAt}
 }
+
+// TestAI godoc: POST /api/v1/ai-settings/test
+// Always 200: a failing provider is a result to show, not a server error.
+func (h *PracticeHandler) TestAI(c *gin.Context) {
+	userID, ok := currentUserID(c)
+	if !ok {
+		return
+	}
+	res, err := h.svc.TestAI(c.Request.Context(), userID)
+	if err != nil {
+		respondCareerError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, res)
+}

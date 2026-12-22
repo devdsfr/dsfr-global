@@ -73,6 +73,7 @@ func New(cfg *config.Config, tokens *security.TokenManager,
 			protected.DELETE("/coach/messages", practiceHandler.ClearCoach)
 			protected.GET("/ai-settings", practiceHandler.GetAISettings)
 			protected.PUT("/ai-settings", practiceHandler.PutAISettings)
+			protected.POST("/ai-settings/test", practiceHandler.TestAI)
 		}
 	}
 	return r
