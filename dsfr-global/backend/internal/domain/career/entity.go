@@ -105,6 +105,7 @@ type Scores struct {
 	Interview              int `json:"interview"`
 	Speaking               int `json:"speaking"`
 	TechnicalCommunication int `json:"technical_communication"`
+	Grammar                int `json:"grammar"`
 	AnswersPracticed       int `json:"answers_practiced"`
 	RealInterviews         int `json:"real_interviews"`
 	SessionsPracticed      int `json:"sessions_practiced"`

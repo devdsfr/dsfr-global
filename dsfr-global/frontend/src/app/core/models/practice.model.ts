@@ -203,3 +203,106 @@ export interface Debrief {
   analysis: DebriefContent;
   created_at: string;
 }
+
+// ---- GAP Analysis ----------------------------------------------------------
+
+export type GapStatus = 'strong' | 'partial' | 'missing';
+
+export interface GapSkill {
+  skill: string;
+  status: GapStatus;
+  evidence: string;
+}
+
+export interface GapTechnology {
+  name: string;
+  importance: 'must' | 'nice';
+  how_to_close: string;
+}
+
+export interface GapVocabulary {
+  term: string;
+  meaning: string;
+  example: string;
+}
+
+export interface GapSoftSkill {
+  skill: string;
+  status: GapStatus;
+  tip: string;
+}
+
+export interface GapContent {
+  technical_score: number;
+  summary: string;
+  skills: GapSkill[];
+  missing_technologies: GapTechnology[];
+  vocabulary: GapVocabulary[];
+  soft_skills: GapSoftSkill[];
+  action_plan: string[];
+}
+
+/** Language fit measured from real practice answers — never estimated by the AI. */
+export interface LinguisticFit {
+  measured: boolean;
+  score: number;
+  fluency: number;
+  grammar: number;
+  vocabulary: number;
+  answers: number;
+}
+
+export interface GapReport {
+  id: string;
+  job_id: string;
+  created_at: string;
+  overall: number;
+  technical: number;
+  linguistic: LinguisticFit;
+  weak_topics: TopicScore[];
+  content: GapContent;
+}
+
+// ---- My Journey ------------------------------------------------------------
+
+export interface JourneyStage {
+  id: string;
+  title: string;
+  description: string;
+  status: 'done' | 'current' | 'todo';
+  detail: string;
+  link: string;
+  query?: Record<string, string>;
+  link_label: string;
+}
+
+export interface JourneyMission {
+  id: string;
+  kind: 'setup' | 'drill' | 'english' | 'study' | 'resume' | 'gap' | 'prep' | 'debrief';
+  title: string;
+  why: string;
+  link: string;
+  query?: Record<string, string>;
+  link_label: string;
+}
+
+export interface Journey {
+  job_id: string;
+  job_title: string;
+  progress: number;
+  readiness: number;
+  sessions: number;
+  stages: JourneyStage[];
+  missions: JourneyMission[];
+  mastered: TopicScore[];
+  improving: TopicScore[];
+}
+
+// ---- Coach -----------------------------------------------------------------
+
+export interface CoachMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  created_at: string;
+}

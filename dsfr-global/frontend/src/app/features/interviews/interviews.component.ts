@@ -707,6 +707,21 @@ export class InterviewsComponent implements OnInit, OnDestroy {
       const queryJob = this.route.snapshot.queryParamMap.get('job');
       const active = jobs.find((j) => j.is_active) ?? jobs[0];
       this.selectedJobId.set(queryJob ?? active?.id ?? '');
+
+      // Deep links from My Journey ("drill this topic") preselect the filters.
+      const params = this.route.snapshot.queryParamMap;
+      const queryTopics = (params.get('topics') ?? '')
+        .split(',')
+        .filter((id) => topics.some((t) => t.id === id));
+      if (queryTopics.length) {
+        this.selectedTopics.set(queryTopics);
+        this.filtersChanged.set(true);
+      }
+      const queryFocus = params.get('focus');
+      if (queryFocus === 'language' || queryFocus === 'technical' || queryFocus === 'mixed') {
+        this.focus.set(queryFocus);
+        this.filtersChanged.set(true);
+      }
       this.stage.set(resume && jobs.length ? 'ready' : 'setup');
     });
   }

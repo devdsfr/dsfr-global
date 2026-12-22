@@ -65,6 +65,12 @@ func New(cfg *config.Config, tokens *security.TokenManager,
 			protected.GET("/prep/:jobId", practiceHandler.LatestPrepPack)
 			protected.POST("/debrief", practiceHandler.CreateDebrief)
 			protected.GET("/debrief", practiceHandler.ListDebriefs)
+			protected.POST("/gap/generate", practiceHandler.GenerateGap)
+			protected.GET("/gap/:jobId", practiceHandler.LatestGap)
+			protected.GET("/journey", practiceHandler.Journey)
+			protected.GET("/coach/messages", practiceHandler.CoachHistory)
+			protected.POST("/coach/messages", practiceHandler.AskCoach)
+			protected.DELETE("/coach/messages", practiceHandler.ClearCoach)
 			protected.GET("/ai-settings", practiceHandler.GetAISettings)
 			protected.PUT("/ai-settings", practiceHandler.PutAISettings)
 		}

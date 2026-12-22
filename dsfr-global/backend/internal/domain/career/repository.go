@@ -51,4 +51,12 @@ type Repository interface {
 
 	SaveDebrief(ctx context.Context, d *Debrief) error
 	ListDebriefsByUser(ctx context.Context, userID uuid.UUID, limit int) ([]Debrief, error)
+
+	SaveGapAnalysis(ctx context.Context, g *GapAnalysis) error
+	FindLatestGapAnalysis(ctx context.Context, userID, jobID uuid.UUID) (*GapAnalysis, error)
+
+	SaveCoachMessage(ctx context.Context, m *CoachMessage) error
+	// ListCoachMessages returns the latest messages in chronological order.
+	ListCoachMessages(ctx context.Context, userID uuid.UUID, limit int) ([]CoachMessage, error)
+	ClearCoachMessages(ctx context.Context, userID uuid.UUID) error
 }

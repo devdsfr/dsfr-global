@@ -3,7 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { environment } from '../../../environments/environment';
-import { AISettings, Debrief, Evaluation, Interview, InterviewFocus, Job, JobInput, MatchAnalysis, PracticeSession, PrepPack, Resume, Scores, SessionScore, Tailoring, Topic, TopicScore } from '../models/practice.model';
+import { AISettings, CoachMessage, Debrief, GapReport, Journey, Evaluation, Interview, InterviewFocus, Job, JobInput, MatchAnalysis, PracticeSession, PrepPack, Resume, Scores, SessionScore, Tailoring, Topic, TopicScore } from '../models/practice.model';
 
 /** Resume, target job and AI interview scripts. */
 @Injectable({ providedIn: 'root' })
@@ -151,5 +151,29 @@ export class PracticeService {
 
   saveAISettings(payload: { provider: string; api_key: string; model: string }): Observable<AISettings> {
     return this.http.put<AISettings>(`${this.api}/ai-settings`, payload);
+  }
+
+  getGap(jobId: string): Observable<GapReport> {
+    return this.http.get<GapReport>(`${this.api}/gap/${jobId}`);
+  }
+
+  generateGap(jobId: string): Observable<GapReport> {
+    return this.http.post<GapReport>(`${this.api}/gap/generate`, { job_id: jobId });
+  }
+
+  getJourney(): Observable<Journey> {
+    return this.http.get<Journey>(`${this.api}/journey`);
+  }
+
+  coachHistory(): Observable<CoachMessage[]> {
+    return this.http.get<CoachMessage[]>(`${this.api}/coach/messages`);
+  }
+
+  askCoach(message: string): Observable<{ user: CoachMessage; assistant: CoachMessage }> {
+    return this.http.post<{ user: CoachMessage; assistant: CoachMessage }>(`${this.api}/coach/messages`, { message });
+  }
+
+  clearCoach(): Observable<void> {
+    return this.http.delete<void>(`${this.api}/coach/messages`);
   }
 }

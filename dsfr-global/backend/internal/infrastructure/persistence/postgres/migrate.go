@@ -178,6 +178,29 @@ ALTER TABLE jobs ADD COLUMN IF NOT EXISTS resume_score DOUBLE PRECISION NOT NULL
 ALTER TABLE jobs ADD COLUMN IF NOT EXISTS resume_updated_at TIMESTAMPTZ;
 ALTER TABLE resume_tailorings ADD COLUMN IF NOT EXISTS job_id UUID REFERENCES jobs(id) ON DELETE SET NULL;
 
+-- GAP analysis: technical fit of the résumé against one job (AI). The
+-- linguistic fit is computed from practice scores when the row is read.
+CREATE TABLE IF NOT EXISTS gap_analyses (
+    id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id    UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    job_id     UUID NOT NULL REFERENCES jobs(id) ON DELETE CASCADE,
+    content    JSONB NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_gap_user_job ON gap_analyses (user_id, job_id, created_at DESC);
+
+-- DSFR Coach conversation history: the coach's memory across visits.
+CREATE TABLE IF NOT EXISTS coach_messages (
+    id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id    UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    role       VARCHAR(10) NOT NULL CHECK (role IN ('user','assistant')),
+    content    TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_coach_user_created ON coach_messages (user_id, created_at DESC);
+
 -- Per-user AI provider configuration (BYOK). api_key_enc is AES-GCM encrypted.
 CREATE TABLE IF NOT EXISTS ai_settings (
     user_id     UUID PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
@@ -189,7 +212,7 @@ CREATE TABLE IF NOT EXISTS ai_settings (
 -- Groq added later: widen the provider check on existing databases.
 ALTER TABLE ai_settings DROP CONSTRAINT IF EXISTS ai_settings_provider_check;
 ALTER TABLE ai_settings ADD CONSTRAINT ai_settings_provider_check
-    CHECK (provider IN ('openai','anthropic','gemini','groq'));
+    CHECK (provider IN ('openai','anthropic','gemini','groq','deepseek'));
 `
 
 // Migrate applies the schema. Safe to run on every startup.

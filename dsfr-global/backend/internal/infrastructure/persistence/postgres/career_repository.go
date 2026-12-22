@@ -382,6 +382,7 @@ func (r *CareerRepository) ComputeScores(ctx context.Context, userID uuid.UUID) 
 	s.Interview = round(avgScore)
 	s.Speaking = round(avgFluency)
 	s.TechnicalCommunication = round(avgVocab)
+	s.Grammar = round(avgGrammar)
 	// Overall blends the three, weighted toward interview performance.
 	s.OverallReadiness = (s.Interview*2 + s.Speaking + s.TechnicalCommunication + round(avgGrammar)) / 5
 

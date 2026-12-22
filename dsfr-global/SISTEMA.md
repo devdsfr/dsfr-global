@@ -39,9 +39,9 @@ O fluxo completo do usuário:
 | **Prep Pack** | Dossiê de preparação por vaga | Implementado |
 | **Debrief** | Análise de entrevista real, com ditado por voz | Implementado |
 | **AI Settings** | Cadastro da chave de IA do usuário (BYOK) | Implementado |
-| **My Journey** | Trilha de estudo adaptativa | Placeholder |
-| **GAP Analysis** | Compatibilidade currículo × vaga | Placeholder |
-| **Coach** | Mentor de IA com memória de longo prazo | Placeholder |
+| **My Journey** | Trilha calculada dos dados reais (sem IA): 7 etapas, próximas missões por impacto, streak, tópicos dominados x em evolução | Implementado |
+| **GAP Analysis** | Compatibilidade geral, técnica (IA) e linguística (medida na prática), requisitos, tecnologias faltando, vocabulário, soft skills e plano de ação | Implementado |
+| **Coach** | Chat com mentor de IA que conhece os dados do usuário e guarda o histórico | Implementado |
 
 ---
 
@@ -80,6 +80,31 @@ Regra central do prompt: nunca inventar empregador, cargo, data, certificação,
 
 Exporta em texto, cópia ou PDF (layout limpo, compatível com ATS, pelo "Salvar como PDF" do navegador). Histórico fica em `resume_tailorings`.
 
+## GAP Analysis
+
+Responde "quão longe estou de ser contratado para esta vaga?". São dois lados, de origens diferentes de propósito:
+
+- **Técnico (IA)** — a IA compara o currículo da vaga (o adaptado, se houver) com a descrição: nota 0–100, cada requisito como *strong / partial / missing* com a evidência, tecnologias faltando (must/nice) e como fechar cada uma, 10 termos de vocabulário em inglês para usar na entrevista, soft skills e plano de ação. Fica salvo em `gap_analyses`.
+- **Linguístico (medido)** — média de fluência, gramática e vocabulário das respostas faladas de verdade. A IA nunca estima o inglês a partir do currículo. É calculado na leitura, então sobe conforme a pessoa treina, sem refazer a análise.
+
+Nota geral: `técnico×60% + linguístico×40%`. Sem nenhuma resposta pontuada, a geral é só a técnica e a tela avisa que o inglês ainda não foi medido. A tela também mostra os tópicos em que as respostas ficam abaixo de 75%, com atalho para treinar.
+
+## My Journey
+
+Trilha calculada, **sem IA**: instantânea, grátis e sempre atual. Tudo vem dos dados reais (currículo, vagas, notas, tópicos, GAP, Prep Pack, debriefs).
+
+- **7 etapas**: configurar perfil → currículo 8/10 → GAP → praticar (3 sessões, nota 70+) → dominar tópicos (3 com 75%+ e nenhum atrasado) → Prep Pack → debrief. A primeira não concluída fica marcada como "You are here".
+- **Até 5 missões**, por impacto: setup pendente (e nada mais até concluir), os 2 tópicos mais fracos, a dimensão de inglês mais fraca abaixo de 70, tecnologias *must* faltando no GAP, currículo abaixo de 8, GAP não feito, tópico novo (se praticou menos de 3), o que o último debrief mandou estudar, Prep Pack.
+- **Tópico dominado** (75%+ de conteúdo em 2+ respostas) nunca volta como missão.
+- Os botões de treino abrem a tela de entrevistas já com vaga, tópico e foco marcados (`/interviews?job=…&topics=…&focus=…`).
+- Streak de dias seguidos treinando, calculado no navegador no fuso do usuário.
+
+## Coach
+
+Chat com mentor de IA. A memória tem duas camadas: o histórico salvo em `coach_messages` (as últimas 20 mensagens entram em cada pedido) e um retrato do perfil refeito a cada mensagem (vaga, currículo, DSFR Score, tópicos, GAP e último debrief). Assim o Coach sabe do progresso feito em qualquer tela, não só no chat.
+
+Responde no idioma em que a pessoa escreve. Quando ela escreve em inglês com erro relevante, termina com uma linha "💬 English tip". Pode fazer mini-entrevista no chat, uma pergunta por vez. Segue as mesmas regras do resto do produto: nunca inventa experiência e recusa ajuda oculta em entrevista ao vivo. A IA é chamada antes de salvar, então uma falha nunca deixa pergunta sem resposta no histórico. O histórico pode ser apagado pela tela.
+
 ## Onde a IA é usada
 
 A IA entra só onde precisa de criatividade e conhecimento de mundo:
@@ -87,8 +112,10 @@ A IA entra só onde precisa de criatividade e conhecimento de mundo:
 - Gerar o roteiro da entrevista a partir do currículo + vaga
 - Montar o Prep Pack
 - Analisar o debrief da entrevista real
+- GAP Analysis (parte técnica)
+- Conversa com o Coach
 
-**Bring Your Own Key (BYOK).** Cada usuário cadastra a própria chave, e ela é gravada **criptografada com AES-256-GCM**. A API nunca devolve a chave completa — só mascarada (`••••••••abcd`). Provedores suportados: OpenAI (`gpt-4o-mini`), Anthropic (`claude-haiku-4.5`) e Gemini (`gemini-flash-latest`). Se o usuário não tiver chave, o sistema cai na chave do servidor, se houver; senão devolve 503 com mensagem clara.
+**Bring Your Own Key (BYOK).** Cada usuário cadastra a própria chave, e ela é gravada **criptografada com AES-256-GCM**. A API nunca devolve a chave completa — só mascarada (`••••••••abcd`). Provedores suportados: Groq (`openai/gpt-oss-120b`, grátis), Gemini (`gemini-flash-latest`), DeepSeek (`deepseek-flash`, pensamento desligado para ser rápido), OpenAI (`gpt-4o-mini`) e Anthropic (`claude-haiku-4.5`). Se o usuário não tiver chave, o sistema cai na chave do servidor, se houver; senão devolve 503 com mensagem clara.
 
 ### O que o sistema deliberadamente não faz
 
@@ -155,6 +182,8 @@ A regra de dependência aponta para dentro: `domain` não conhece Gin, pgx nem p
 | `prep_packs` | Dossiês de preparação |
 | `debriefs` | Análises de entrevistas reais |
 | `ai_settings` | Provedor e chave criptografada do usuário |
+| `gap_analyses` | Análises GAP (parte técnica, por vaga) |
+| `coach_messages` | Histórico de conversa com o Coach |
 
 As migrations rodam de forma idempotente na subida da API, porque o Neon não tem hook de inicialização.
 
@@ -192,6 +221,13 @@ GET  /scores                      GET  /scores/topics
 POST /prep/generate      GET /prep/:jobId
 POST|GET /debrief
 GET|PUT /ai-settings
+```
+
+**GAP, Journey e Coach**
+```
+POST /gap/generate       GET /gap/:jobId
+GET  /journey
+GET|POST|DELETE /coach/messages
 ```
 
 `GET /healthz` responde fora do prefixo, para o health check do Render.
