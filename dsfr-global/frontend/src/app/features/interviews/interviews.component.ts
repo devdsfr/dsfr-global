@@ -9,11 +9,13 @@ import {
   InterviewFocus,
   Job,
   SessionAnswerScore,
+  ProgressCounter,
   SessionScore,
   Topic,
   TopicScore
 } from '../../core/models/practice.model';
 import { PracticeService } from '../../core/services/practice.service';
+import { ProgressCounterComponent } from '../progress/progress-counter.component';
 
 type Stage = 'loading' | 'setup' | 'ready' | 'generating' | 'practicing' | 'finished';
 
@@ -33,7 +35,7 @@ interface SpeechRecognitionLike extends EventTarget {
 @Component({
   selector: 'app-interviews',
   standalone: true,
-  imports: [RouterLink],
+  imports: [RouterLink, ProgressCounterComponent],
   template: `
     <div class="p-4 sm:p-8 max-w-4xl mx-auto">
       @switch (stage()) {
@@ -200,6 +202,11 @@ interface SpeechRecognitionLike extends EventTarget {
               }
             </div>
             @if (error()) { <p class="text-red-400 text-sm">{{ error() }}</p> }
+            @if (progress()) {
+              <div class="pt-4 mt-2 border-t border-surface-border">
+                <app-progress-counter [counter]="progress()" />
+              </div>
+            }
           </div>
         }
 
@@ -398,6 +405,12 @@ interface SpeechRecognitionLike extends EventTarget {
                 }
               </div>
             </div>
+
+            @if (report.progress) {
+              <div class="mb-6">
+                <app-progress-counter [counter]="report.progress" [boxed]="true" />
+              </div>
+            }
 
             <p class="text-xs uppercase tracking-wider text-gray-400 mb-3">Answer by answer</p>
             @for (answer of report.answers; track answer.turn_index) {
@@ -602,6 +615,8 @@ export class InterviewsComponent implements OnInit, OnDestroy {
   /** Answers banked during the session, graded together at the end. */
   readonly answers = signal<{ turn_index: number; transcript: string }[]>([]);
   readonly sessionReport = signal<SessionScore | null>(null);
+  /** 10-interview report counter shown on the setup screen. */
+  readonly progress = signal<ProgressCounter | null>(null);
   readonly scoring = signal(false);
 
   metrics(ev: Evaluation) {
@@ -686,6 +701,7 @@ export class InterviewsComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
+    this.practice.getProgress().subscribe({ next: (o) => this.progress.set(o.counter), error: () => void 0 });
     const SR = (window as any).SpeechRecognition ?? (window as any).webkitSpeechRecognition;
     this.micSupported.set(!!SR);
 
@@ -821,6 +837,7 @@ export class InterviewsComponent implements OnInit, OnDestroy {
       next: (report) => {
         this.scoring.set(false);
         this.sessionReport.set(report);
+        if (report.progress) this.progress.set({ ...report.progress, just_completed: false });
         this.loadBreakdown();
       },
       error: (err) => {

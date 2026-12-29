@@ -131,3 +131,56 @@ func (h *PracticeHandler) TestAI(c *gin.Context) {
 	}
 	c.JSON(http.StatusOK, res)
 }
+
+// Progress godoc: GET /api/v1/progress
+func (h *PracticeHandler) Progress(c *gin.Context) {
+	userID, ok := currentUserID(c)
+	if !ok {
+		return
+	}
+	out, err := h.svc.Progress(c.Request.Context(), userID)
+	if err != nil {
+		respondCareerError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, out)
+}
+
+// ProgressReport godoc: GET /api/v1/progress/reports/:id
+func (h *PracticeHandler) ProgressReport(c *gin.Context) {
+	userID, ok := currentUserID(c)
+	if !ok {
+		return
+	}
+	id, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid report id"})
+		return
+	}
+	out, err := h.svc.ProgressReport(c.Request.Context(), userID, id)
+	if err != nil {
+		respondCareerError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, out)
+}
+
+// GenerateReportCorrections godoc: POST /api/v1/progress/reports/:id/corrections
+func (h *PracticeHandler) GenerateReportCorrections(c *gin.Context) {
+	userID, ok := currentUserID(c)
+	if !ok {
+		return
+	}
+	id, err := uuid.Parse(c.Param("id"))
+	if err != nil {
+		c.JSON(http.StatusBadRequest, gin.H{"error": "invalid report id"})
+		return
+	}
+	out, err := h.svc.GenerateReportCorrections(c.Request.Context(), userID, id)
+	if err != nil {
+		slog.Error("report corrections failed", "user", userID, "error", err)
+		respondCareerError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, out)
+}

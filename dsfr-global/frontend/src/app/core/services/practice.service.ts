@@ -3,7 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { environment } from '../../../environments/environment';
-import { AISettings, AITestResult, CoachMessage, Debrief, GapReport, Journey, Evaluation, Interview, InterviewFocus, Job, JobInput, MatchAnalysis, PracticeSession, PrepPack, Resume, Scores, SessionScore, Tailoring, Topic, TopicScore } from '../models/practice.model';
+import { AISettings, AITestResult, ProgressOverview, ProgressReport, CoachMessage, Debrief, GapReport, Journey, Evaluation, Interview, InterviewFocus, Job, JobInput, MatchAnalysis, PracticeSession, PrepPack, Resume, Scores, SessionScore, Tailoring, Topic, TopicScore } from '../models/practice.model';
 
 /** Resume, target job and AI interview scripts. */
 @Injectable({ providedIn: 'root' })
@@ -180,5 +180,17 @@ export class PracticeService {
 
   clearCoach(): Observable<void> {
     return this.http.delete<void>(`${this.api}/coach/messages`);
+  }
+
+  getProgress(): Observable<ProgressOverview> {
+    return this.http.get<ProgressOverview>(`${this.api}/progress`);
+  }
+
+  getProgressReport(id: string): Observable<ProgressReport> {
+    return this.http.get<ProgressReport>(`${this.api}/progress/reports/${id}`);
+  }
+
+  generateReportCorrections(id: string): Observable<ProgressReport> {
+    return this.http.post<ProgressReport>(`${this.api}/progress/reports/${id}/corrections`, {});
   }
 }

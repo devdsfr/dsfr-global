@@ -201,6 +201,20 @@ CREATE TABLE IF NOT EXISTS coach_messages (
 
 CREATE INDEX IF NOT EXISTS idx_coach_user_created ON coach_messages (user_id, created_at DESC);
 
+-- Progress report every 10 completed mock interviews. stats is computed from
+-- the stored scores; corrections is the AI part, filled on demand.
+CREATE TABLE IF NOT EXISTS progress_reports (
+    id           UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id      UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    cycle        INT NOT NULL,
+    period_start TIMESTAMPTZ NOT NULL,
+    period_end   TIMESTAMPTZ NOT NULL,
+    stats        JSONB NOT NULL,
+    corrections  JSONB,
+    created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+    UNIQUE (user_id, cycle)
+);
+
 -- Per-user AI provider configuration (BYOK). api_key_enc is AES-GCM encrypted.
 CREATE TABLE IF NOT EXISTS ai_settings (
     user_id     UUID PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
@@ -217,7 +231,22 @@ ALTER TABLE ai_settings ADD CONSTRAINT ai_settings_provider_check
 
 // Migrate applies the schema. Safe to run on every startup.
 func Migrate(ctx context.Context, pool *pgxpool.Pool) error {
-	if _, err := pool.Exec(ctx, schema); err != nil {
+	// Two API instances can boot at once (a deploy overlapping the old one).
+	// Running the DDL concurrently deadlocks, so the instances take turns on a
+	// transaction-scoped advisory lock; the second one finds everything in
+	// place and its IF NOT EXISTS statements are no-ops.
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("migrate: %w", err)
+	}
+	defer tx.Rollback(ctx) //nolint:errcheck // no-op after Commit
+	if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(7311284519)`); err != nil {
+		return fmt.Errorf("migrate lock: %w", err)
+	}
+	if _, err := tx.Exec(ctx, schema); err != nil {
+		return fmt.Errorf("migrate: %w", err)
+	}
+	if err := tx.Commit(ctx); err != nil {
 		return fmt.Errorf("migrate: %w", err)
 	}
 	return nil

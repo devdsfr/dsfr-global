@@ -97,6 +97,7 @@ export class ShellComponent {
     { label: 'Target Job', path: '/job', icon: '🎯' },
     { label: 'Resume Match', path: '/tailor', icon: '🧩' },
     { label: 'Interviews', path: '/interviews', icon: '🎤' },
+    { label: 'Progress Reports', path: '/progress', icon: '🏁' },
     { label: 'Prep Pack', path: '/prep', icon: '📋' },
     { label: 'Debrief', path: '/debrief', icon: '📝' },
     { label: 'My Journey', path: '/journey', icon: '🧭' },

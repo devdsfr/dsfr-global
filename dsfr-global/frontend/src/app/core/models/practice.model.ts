@@ -139,6 +139,8 @@ export interface SessionScore {
   content: number;
   answered: number;
   answers: SessionAnswerScore[];
+  /** The 10-interview report counter after this session. */
+  progress?: ProgressCounter;
 }
 
 export type RequirementStatus = 'met' | 'partial' | 'missing';
@@ -317,4 +319,88 @@ export interface AITestResult {
   latency_ms: number;
   reply?: string;
   error?: string;
+}
+
+// ---- Progress reports (every 10 interviews) --------------------------------
+
+export interface ProgressCounter {
+  total: number;
+  cycle_size: number;
+  in_cycle: number;
+  next_in: number;
+  report_id?: string;
+  /** True on the session that closed a cycle. */
+  just_completed: boolean;
+}
+
+export interface ReportSummary {
+  id: string;
+  cycle: number;
+  from_interview: number;
+  to_interview: number;
+  period_start: string;
+  period_end: string;
+  score: number;
+  delta: number | null;
+  has_corrections: boolean;
+}
+
+export interface ProgressOverview {
+  counter: ProgressCounter;
+  reports: ReportSummary[];
+}
+
+export interface DimScores {
+  score: number;
+  fluency: number;
+  grammar: number;
+  vocabulary: number;
+  content: number;
+}
+
+export interface ReportAnswer {
+  question: string;
+  transcript: string;
+  model_answer: string;
+  score: number;
+  content: number;
+  missed: string[];
+}
+
+export interface ReportStats {
+  sessions: number;
+  answers: number;
+  averages: DimScores;
+  previous: DimScores | null;
+  trend: { date: string; job_title: string; score: number }[];
+  topics: { topic: string; label: string; answers: number; content: number }[];
+  recurring_issues: { category: 'grammar' | 'fluency' | 'length'; tip: string; count: number }[];
+  missed_points: { point: string; topic: string; count: number }[];
+  best: ReportAnswer | null;
+  worst: ReportAnswer | null;
+  weakest: ReportAnswer[];
+}
+
+export interface ReportCorrections {
+  summary: string;
+  corrections: {
+    question: string;
+    you_said: string;
+    corrected: string;
+    errors: { wrong: string; right: string; why: string }[];
+  }[];
+  tips: string[];
+  focus_next: string[];
+  generated_at: string;
+}
+
+export interface ProgressReport {
+  id: string;
+  cycle: number;
+  from_interview: number;
+  to_interview: number;
+  period_start: string;
+  period_end: string;
+  stats: ReportStats;
+  corrections: ReportCorrections | null;
 }

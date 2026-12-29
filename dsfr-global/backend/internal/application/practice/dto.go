@@ -125,6 +125,8 @@ type SessionScoreOutput struct {
 	Content    int                  `json:"content"`
 	Answered   int                  `json:"answered"`
 	Answers    []SessionAnswerScore `json:"answers"`
+	// Progress is the 10-interview report counter after this session.
+	Progress *ProgressCounter `json:"progress,omitempty"`
 }
 
 // SessionOutput is one row of the practice activity calendar.

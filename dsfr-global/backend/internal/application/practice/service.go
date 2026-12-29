@@ -558,6 +558,7 @@ func (s *Service) ScoreSession(ctx context.Context, userID uuid.UUID, in ScoreSe
 	if err := s.repo.SaveSession(ctx, session); err != nil {
 		return nil, err
 	}
+	out.Progress = s.progressAfterSession(ctx, userID)
 	return out, nil
 }
 

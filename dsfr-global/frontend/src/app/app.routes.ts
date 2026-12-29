@@ -78,6 +78,18 @@ export const routes: Routes = [
           import('./features/interviews/interviews.component').then((m) => m.InterviewsComponent)
       },
       {
+        path: 'progress',
+        title: `Progress Reports · ${APP}`,
+        loadComponent: () =>
+          import('./features/progress/progress.component').then((m) => m.ProgressComponent)
+      },
+      {
+        path: 'progress/:id',
+        title: `Progress Report · ${APP}`,
+        loadComponent: () =>
+          import('./features/progress/progress-report.component').then((m) => m.ProgressReportComponent)
+      },
+      {
         path: 'journey',
         title: `My Journey · ${APP}`,
         loadComponent: () =>

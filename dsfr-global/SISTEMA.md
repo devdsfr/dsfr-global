@@ -36,6 +36,7 @@ O fluxo completo do usuário:
 | **Target Job** | CRUD de vagas em cards, vaga ativa, atalho para treinar | Implementado |
 | **Resume Match** | Nota 0–10 do currículo contra uma vaga e versão adaptada usando só experiência real confirmada | Implementado |
 | **Interviews** | Geração do roteiro, teleprompter, voz da entrevistadora, gravação, relatório final | Implementado |
+| **Progress Reports** | Contador de entrevistas e relatório a cada 10: evolução, erros repetidos, pontos esquecidos e correções das piores respostas | Implementado |
 | **Prep Pack** | Dossiê de preparação por vaga | Implementado |
 | **Debrief** | Análise de entrevista real, com ditado por voz | Implementado |
 | **AI Settings** | Cadastro da chave de IA do usuário (BYOK) | Implementado |
@@ -79,6 +80,17 @@ Inspirado no fluxo do JobStep: pontuar, comparar com a vaga, adaptar.
 Regra central do prompt: nunca inventar empregador, cargo, data, certificação, número ou conquista, nem inflar escopo ("trabalhei em" não vira "liderei"). O que não está no currículo e não foi confirmado fica de fora. Se mesmo assim a nota não chega a 8, a tela diz com honestidade o que falta estudar. Testado contra o Gemini: com Kafka e AWS confirmados, a IA incluiu os dois no cargo certo e não adicionou Kubernetes, Terraform, GraphQL nem Datadog.
 
 Exporta em texto, cópia ou PDF (layout limpo, compatível com ATS, pelo "Salvar como PDF" do navegador). Histórico fica em `resume_tailorings`.
+
+## Progress Reports (a cada 10 entrevistas)
+
+Cada entrevista simulada concluída conta, inclusive replays. A tela de entrevistas mostra o contador ("3/10 — 7 interviews to your next progress report"). Na 10ª, 20ª etc., o resultado da sessão já traz o aviso com o link do relatório novo.
+
+O relatório tem duas partes:
+
+- **Calculada (sem IA, pronta na hora)** — média geral e das 4 dimensões com a variação contra as 10 anteriores, nota de cada entrevista, erros que se repetiram (gramática, fluência, tamanho da resposta, com contagem), pontos esperados que mais ficaram de fora, tópicos do ciclo e a melhor resposta.
+- **Correções (uma chamada de IA)** — feita ao abrir o relatório pela primeira vez. A IA reescreve as 5 piores respostas (com pelo menos 5 palavras) do jeito que um profissional fluente diria, mantendo o conteúdo real. Também aponta cada erro (errado → certo → por quê), dá 4–5 dicas pessoais e 3 metas para as próximas 10. Erros de transcrição óbvios são ignorados. Pode ser regenerada.
+
+Ciclos já fechados antes da funcionalidade existir ganham relatório na primeira visita. Cada ciclo usa só as respostas do seu intervalo de tempo. Fica em `progress_reports` (único por usuário + ciclo).
 
 ## GAP Analysis
 
@@ -184,8 +196,9 @@ A regra de dependência aponta para dentro: `domain` não conhece Gin, pgx nem p
 | `ai_settings` | Provedor e chave criptografada do usuário |
 | `gap_analyses` | Análises GAP (parte técnica, por vaga) |
 | `coach_messages` | Histórico de conversa com o Coach |
+| `progress_reports` | Relatório a cada 10 entrevistas (estatísticas + correções da IA) |
 
-As migrations rodam de forma idempotente na subida da API, porque o Neon não tem hook de inicialização.
+As migrations rodam de forma idempotente na subida da API, porque o Neon não tem hook de inicialização. Rodam dentro de um advisory lock do Postgres, para duas instâncias subindo juntas num deploy não travarem uma à outra.
 
 ---
 
@@ -227,6 +240,7 @@ GET|PUT /ai-settings      POST /ai-settings/test
 ```
 POST /gap/generate       GET /gap/:jobId
 GET  /journey
+GET  /progress           GET /progress/reports/:id      POST /progress/reports/:id/corrections
 GET|POST|DELETE /coach/messages
 ```
 

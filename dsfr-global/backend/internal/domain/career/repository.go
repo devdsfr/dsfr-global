@@ -3,6 +3,7 @@ package career
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/google/uuid"
 )
@@ -59,4 +60,14 @@ type Repository interface {
 	// ListCoachMessages returns the latest messages in chronological order.
 	ListCoachMessages(ctx context.Context, userID uuid.UUID, limit int) ([]CoachMessage, error)
 	ClearCoachMessages(ctx context.Context, userID uuid.UUID) error
+
+	// ListSessionsAsc returns every completed session, oldest first.
+	ListSessionsAsc(ctx context.Context, userID uuid.UUID, limit int) ([]PracticeSession, error)
+	// ListEvaluationsInRange returns answers scored in (after, until].
+	ListEvaluationsInRange(ctx context.Context, userID uuid.UUID, after, until time.Time) ([]EvaluationDetail, error)
+	// SaveProgressReport is a no-op when the cycle already has a report.
+	SaveProgressReport(ctx context.Context, r *ProgressReport) error
+	ListProgressReports(ctx context.Context, userID uuid.UUID) ([]ProgressReport, error)
+	FindProgressReport(ctx context.Context, userID, id uuid.UUID) (*ProgressReport, error)
+	SaveReportCorrections(ctx context.Context, userID, id uuid.UUID, c *ReportCorrections) error
 }
