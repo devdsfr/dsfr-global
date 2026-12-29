@@ -106,11 +106,11 @@ interface DimRow {
                 <div class="space-y-4">
                   @for (item of c.corrections; track $index) {
                     <article class="card">
-                      <p class="text-sm font-medium mb-3">{{ $index + 1 }}. {{ item.question }}</p>
+                      <p class="text-sm font-medium mb-3" data-i18n-skip>{{ $index + 1 }}. {{ item.question }}</p>
                       <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
                         <div class="rounded-lg bg-red-500/5 border border-red-500/20 p-3">
                           <p class="text-[11px] uppercase tracking-wide text-red-300 mb-1">You said</p>
-                          <p class="text-sm text-gray-300 italic">“{{ item.you_said }}”</p>
+                          <p class="text-sm text-gray-300 italic" data-i18n-skip>“{{ item.you_said }}”</p>
                         </div>
                         <div class="rounded-lg bg-emerald-500/5 border border-emerald-500/20 p-3">
                           <div class="flex items-center justify-between mb-1">
@@ -118,7 +118,7 @@ interface DimRow {
                             <button class="text-xs text-gray-400 hover:text-gray-200" (click)="speak(item.corrected)"
                                     aria-label="Listen to the corrected answer">🔊 Listen</button>
                           </div>
-                          <p class="text-sm text-gray-200">{{ item.corrected }}</p>
+                          <p class="text-sm text-gray-200" data-i18n-skip>{{ item.corrected }}</p>
                         </div>
                       </div>
                       @if (item.errors.length) {
@@ -126,9 +126,9 @@ interface DimRow {
                           @for (e of item.errors; track $index) {
                             <li class="text-sm flex flex-col sm:flex-row sm:items-baseline gap-1 sm:gap-3">
                               <span class="shrink-0">
-                                <span class="line-through text-red-300/90">{{ e.wrong }}</span>
+                                <span class="line-through text-red-300/90" data-i18n-skip>{{ e.wrong }}</span>
                                 <span class="text-gray-400 mx-1">→</span>
-                                <span class="text-emerald-300">{{ e.right }}</span>
+                                <span class="text-emerald-300" data-i18n-skip>{{ e.right }}</span>
                               </span>
                               <span class="text-xs text-gray-400">{{ e.why }}</span>
                             </li>
@@ -210,7 +210,7 @@ interface DimRow {
                 <ul class="space-y-2.5">
                   @for (m of r.stats.missed_points; track m.point) {
                     <li class="flex items-start gap-3">
-                      <span class="text-sm text-gray-300 flex-1">{{ m.point }}
+                      <span class="text-sm text-gray-300 flex-1" data-i18n-skip>{{ m.point }}
                         @if (m.topic) { <span class="text-xs text-gray-400">· {{ m.topic }}</span> }
                       </span>
                       <span class="text-xs text-gray-400 shrink-0">{{ m.count }}×</span>
@@ -249,8 +249,8 @@ interface DimRow {
           @if (r.stats.best; as b) {
             <section class="card mb-8 border-l-4 border-l-emerald-500">
               <h2 class="font-semibold mb-1">🏆 Your best answer ({{ b.score }}/100)</h2>
-              @if (b.question) { <p class="text-sm text-gray-400 mb-2">{{ b.question }}</p> }
-              <p class="text-sm text-gray-200 italic">“{{ b.transcript }}”</p>
+              @if (b.question) { <p class="text-sm text-gray-400 mb-2" data-i18n-skip>{{ b.question }}</p> }
+              <p class="text-sm text-gray-200 italic" data-i18n-skip>“{{ b.transcript }}”</p>
             </section>
           }
 

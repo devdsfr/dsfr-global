@@ -43,5 +43,16 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
 };
 
 function attachToken<T>(req: import('@angular/common/http').HttpRequest<T>, token: string | null, isAuthEndpoint: boolean) {
-  return token && !isAuthEndpoint ? req.clone({ setHeaders: { Authorization: `Bearer ${token}` } }) : req;
+  // The site language tells the API which language the AI explains things in.
+  const headers: Record<string, string> = { 'X-App-Lang': currentLang() };
+  if (token && !isAuthEndpoint) headers['Authorization'] = `Bearer ${token}`;
+  return req.clone({ setHeaders: headers });
+}
+
+function currentLang(): string {
+  try {
+    return localStorage.getItem('dsfr.lang') === 'en' ? 'en' : 'pt';
+  } catch {
+    return 'pt';
+  }
 }

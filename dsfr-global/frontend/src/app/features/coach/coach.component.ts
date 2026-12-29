@@ -67,7 +67,7 @@ interface ChatLine extends CoachMessage {
                      ? 'bg-brand text-white rounded-br-sm'
                      : 'bg-surface border border-surface-border text-gray-200 rounded-bl-sm'"
                    [class.opacity-60]="m.pending">
-                <span class="sr-only">{{ m.role === 'user' ? 'You:' : 'Coach:' }}</span>{{ m.content }}
+                <span class="sr-only">{{ m.role === 'user' ? 'You:' : 'Coach:' }}</span><span data-i18n-skip>{{ m.content }}</span>
                 @if (m.role === 'assistant') {
                   <button class="block mt-1.5 text-xs text-gray-400 hover:text-gray-200" (click)="speak(m.content)">🔊 Listen</button>
                 }

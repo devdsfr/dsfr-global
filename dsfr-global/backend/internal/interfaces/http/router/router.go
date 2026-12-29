@@ -20,6 +20,7 @@ func New(cfg *config.Config, tokens *security.TokenManager,
 	r.Use(gin.Logger(), gin.Recovery())
 	r.Use(middleware.CORS(cfg.AllowedOrigins))
 	r.Use(middleware.RateLimit(cfg.RateLimitPerMinute))
+	r.Use(middleware.Lang())
 
 	r.GET("/healthz", handlers.Health)
 
@@ -68,6 +69,11 @@ func New(cfg *config.Config, tokens *security.TokenManager,
 			protected.POST("/gap/generate", practiceHandler.GenerateGap)
 			protected.GET("/gap/:jobId", practiceHandler.LatestGap)
 			protected.GET("/journey", practiceHandler.Journey)
+			protected.GET("/job-source/search", practiceHandler.SearchJobs)
+			protected.POST("/job-source/import", practiceHandler.ImportSourceJob)
+			protected.GET("/job-source/settings", practiceHandler.GetJobSourceSettings)
+			protected.PUT("/job-source/settings", practiceHandler.PutJobSourceSettings)
+			protected.DELETE("/job-source/settings", practiceHandler.DeleteJobSourceSettings)
 			protected.GET("/progress", practiceHandler.Progress)
 			protected.GET("/progress/reports/:id", practiceHandler.ProgressReport)
 			protected.POST("/progress/reports/:id/corrections", practiceHandler.GenerateReportCorrections)

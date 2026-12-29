@@ -187,8 +187,8 @@ const DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingm
                     {{ r.status }}
                   </span>
                   <span>
-                    <span class="text-gray-200">{{ r.requirement }}</span>
-                    @if (r.evidence) { <span class="block text-xs text-gray-400 italic">"{{ r.evidence }}"</span> }
+                    <span class="text-gray-200" data-i18n-skip>{{ r.requirement }}</span>
+                    @if (r.evidence) { <span class="block text-xs text-gray-400 italic" data-i18n-skip>"{{ r.evidence }}"</span> }
                   </span>
                 </li>
               }
@@ -226,7 +226,7 @@ const DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingm
                        [class]="p.checked ? 'border-brand/60 bg-brand/5' : 'border-surface-border'">
                     <label class="flex items-start gap-3 text-sm cursor-pointer">
                       <input type="checkbox" class="mt-0.5 accent-indigo-500" [(ngModel)]="p.checked" />
-                      <span class="text-gray-200">{{ p.requirement }}
+                      <span class="text-gray-200" data-i18n-skip>{{ p.requirement }}
                         <span class="ml-1 text-xs text-gray-400">({{ p.kind === 'partial' ? 'partly covered' : p.kind === 'keyword' ? 'keyword' : 'missing' }})</span>
                       </span>
                     </label>

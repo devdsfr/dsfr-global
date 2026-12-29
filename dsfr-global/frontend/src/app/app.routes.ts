@@ -78,6 +78,12 @@ export const routes: Routes = [
           import('./features/interviews/interviews.component').then((m) => m.InterviewsComponent)
       },
       {
+        path: 'source-job',
+        title: `Source Job · ${APP}`,
+        loadComponent: () =>
+          import('./features/source-job/source-job.component').then((m) => m.SourceJobComponent)
+      },
+      {
         path: 'progress',
         title: `Progress Reports · ${APP}`,
         loadComponent: () =>

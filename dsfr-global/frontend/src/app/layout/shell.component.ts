@@ -2,7 +2,9 @@ import { Component, HostListener, inject, signal } from '@angular/core';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs/operators';
 
+import { AppLang, I18nService } from '../core/i18n/i18n.service';
 import { AuthService } from '../core/services/auth.service';
+import { ProgressStore } from '../core/services/progress-store.service';
 import { LogoComponent } from '../shared/logo.component';
 
 interface NavItem {
@@ -39,6 +41,17 @@ interface NavItem {
           </svg>
         </button>
         <app-logo [size]="24" wordmarkClass="text-base" />
+        <div class="ml-auto">
+        <div class="inline-flex rounded-lg border border-surface-border p-0.5 text-xs" role="group" aria-label="Change language">
+          @for (l of langs; track l.id) {
+            <button type="button" (click)="setLang(l.id)" [attr.aria-pressed]="i18n.lang() === l.id"
+                    class="rounded-md px-2.5 py-1 font-medium transition-colors"
+                    [class]="i18n.lang() === l.id ? 'bg-brand text-white' : 'text-gray-400 hover:text-gray-200'">
+              {{ l.label }}
+            </button>
+          }
+        </div>
+        </div>
       </div>
 
       <!-- Backdrop closes the drawer on mobile -->
@@ -65,6 +78,13 @@ interface NavItem {
             >
               <span aria-hidden="true">{{ item.icon }}</span>
               {{ item.label }}
+              @if (item.path === '/interviews' && progress.counter(); as c) {
+                <span class="ml-auto rounded-full px-2 py-0.5 text-[11px] font-semibold"
+                      [class]="c.in_cycle === 0 && c.total > 0 ? 'bg-emerald-500/20 text-emerald-300' : 'bg-white/10 text-gray-300'"
+                      [attr.title]="'Interview counter'">
+                  {{ c.in_cycle }}/{{ c.cycle_size }}
+                </span>
+              }
             </a>
           }
         </nav>
@@ -80,6 +100,18 @@ interface NavItem {
            (long job titles, transcripts) pushes the layout past the viewport
            and shifts the sidebar off-screen. -->
       <main id="main" tabindex="-1" class="min-w-0 flex-1 overflow-x-hidden overflow-y-auto focus:outline-none">
+        <!-- Desktop top bar: language switch -->
+        <div class="hidden lg:flex justify-end px-8 pt-4 -mb-2">
+          <div class="inline-flex rounded-lg border border-surface-border p-0.5 text-xs" role="group" aria-label="Change language">
+            @for (l of langs; track l.id) {
+              <button type="button" (click)="setLang(l.id)" [attr.aria-pressed]="i18n.lang() === l.id"
+                      class="rounded-md px-2.5 py-1 font-medium transition-colors"
+                      [class]="i18n.lang() === l.id ? 'bg-brand text-white' : 'text-gray-400 hover:text-gray-200'">
+                {{ l.label }}
+              </button>
+            }
+          </div>
+        </div>
         <router-outlet />
       </main>
     </div>
@@ -89,12 +121,20 @@ export class ShellComponent {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
 
+  readonly i18n = inject(I18nService);
+  readonly progress = inject(ProgressStore);
   readonly menuOpen = signal(false);
+
+  readonly langs: { id: AppLang; label: string }[] = [
+    { id: 'pt', label: 'PT' },
+    { id: 'en', label: 'EN' }
+  ];
 
   readonly nav: NavItem[] = [
     { label: 'Dashboard', path: '/dashboard', icon: '📊' },
     { label: 'My Resume', path: '/resume', icon: '📄' },
     { label: 'Target Job', path: '/job', icon: '🎯' },
+    { label: 'Source Job', path: '/source-job', icon: '🔎' },
     { label: 'Resume Match', path: '/tailor', icon: '🧩' },
     { label: 'Interviews', path: '/interviews', icon: '🎤' },
     { label: 'Progress Reports', path: '/progress', icon: '🏁' },
@@ -111,6 +151,11 @@ export class ShellComponent {
     this.router.events
       .pipe(filter((e): e is NavigationEnd => e instanceof NavigationEnd))
       .subscribe(() => this.menuOpen.set(false));
+    this.progress.refresh();
+  }
+
+  setLang(lang: AppLang): void {
+    this.i18n.setLang(lang);
   }
 
   @HostListener('document:keydown.escape')

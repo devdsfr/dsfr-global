@@ -135,14 +135,14 @@ interface SpeechRecognitionLike extends EventTarget {
             <div class="space-y-3 mb-5">
               @for (q of d.analysis.questions; track q.question) {
                 <div class="bg-black/30 rounded-lg p-4">
-                  <p class="text-sm font-medium mb-2">{{ q.question }}</p>
+                  <p class="text-sm font-medium mb-2" data-i18n-skip>{{ q.question }}</p>
                   @if (q.assessment) {
                     <p class="text-xs text-gray-400 mb-2">{{ q.assessment }}</p>
                   }
                   @if (q.better_answer) {
                     <p class="text-xs uppercase tracking-wider text-gray-400 mb-1">Next time, say:</p>
                     <div class="flex items-start justify-between gap-3">
-                      <p class="text-sm text-emerald-300/90 leading-relaxed">{{ q.better_answer }}</p>
+                      <p class="text-sm text-emerald-300/90 leading-relaxed" data-i18n-skip>{{ q.better_answer }}</p>
                       <button class="text-xs text-brand hover:text-brand-hover shrink-0"
                               (click)="speak(q.better_answer)">🔊</button>
                     </div>
@@ -164,7 +164,7 @@ interface SpeechRecognitionLike extends EventTarget {
           @if (d.analysis.follow_up_email) {
             <details class="text-sm">
               <summary class="cursor-pointer text-brand hover:text-brand-hover">✉️ Thank-you email draft</summary>
-              <p class="mt-3 text-gray-300 whitespace-pre-line bg-black/30 rounded-lg p-4">{{ d.analysis.follow_up_email }}</p>
+              <p class="mt-3 text-gray-300 whitespace-pre-line bg-black/30 rounded-lg p-4" data-i18n-skip>{{ d.analysis.follow_up_email }}</p>
             </details>
           }
         </section>

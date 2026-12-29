@@ -70,7 +70,7 @@ import { PracticeService } from '../../core/services/practice.service';
                 <h2 class="font-semibold">🗣 Your opening pitch</h2>
                 <button class="text-sm text-brand hover:text-brand-hover" (click)="speak(p.content.opening_pitch)">🔊 Listen</button>
               </div>
-              <p class="text-sm text-gray-200 leading-relaxed">{{ p.content.opening_pitch }}</p>
+              <p class="text-sm text-gray-200 leading-relaxed" data-i18n-skip>{{ p.content.opening_pitch }}</p>
             </section>
           }
 
@@ -81,13 +81,13 @@ import { PracticeService } from '../../core/services/practice.service';
               @for (q of p.content.likely_questions; track q.question; let i = $index) {
                 <div class="card">
                   <button class="w-full text-left flex items-start justify-between gap-3" (click)="toggle(i)">
-                    <span class="font-medium">{{ i + 1 }}. {{ q.question }}</span>
+                    <span class="font-medium" data-i18n-skip>{{ i + 1 }}. {{ q.question }}</span>
                     <span class="text-gray-400 shrink-0">{{ open().has(i) ? '−' : '+' }}</span>
                   </button>
                   @if (open().has(i)) {
                     @if (q.why) { <p class="text-xs text-gray-400 mt-2">Why: {{ q.why }}</p> }
                     <div class="mt-3 flex items-start justify-between gap-3">
-                      <p class="text-sm text-emerald-300/90 leading-relaxed">{{ q.model_answer }}</p>
+                      <p class="text-sm text-emerald-300/90 leading-relaxed" data-i18n-skip>{{ q.model_answer }}</p>
                       <button class="text-xs text-brand hover:text-brand-hover shrink-0" (click)="speak(q.model_answer)">🔊</button>
                     </div>
                   }
@@ -102,7 +102,7 @@ import { PracticeService } from '../../core/services/practice.service';
               <h2 class="font-semibold mb-3">🙋 Smart questions to ask them</h2>
               <ul class="space-y-2">
                 @for (q of p.content.questions_to_ask; track q) {
-                  <li class="text-sm text-gray-300">• {{ q }}</li>
+                  <li class="text-sm text-gray-300" data-i18n-skip>• {{ q }}</li>
                 }
               </ul>
             </section>

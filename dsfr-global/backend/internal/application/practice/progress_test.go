@@ -111,3 +111,19 @@ func TestParseCorrections(t *testing.T) {
 		t.Error("empty report must be rejected")
 	}
 }
+
+func TestIssueTipsAllTranslated(t *testing.T) {
+	for _, r := range grammarRules {
+		if issueTipPT(r.tip) == r.tip {
+			t.Errorf("grammar tip without Portuguese: %q", r.tip)
+		}
+	}
+	for _, tip := range []string{"Too short — you said 9 words, aim for around 60.", "Slightly short — add one more sentence of detail.",
+		"Too long — tighten the answer, interviewers value directness.", "Cut filler words (um, like, basically) — pause instead.",
+		"You repeated words while thinking — slow down slightly."} {
+		_, label, _ := classifyTip(tip)
+		if issueTipPT(label) == label {
+			t.Errorf("issue label without Portuguese: %q", label)
+		}
+	}
+}

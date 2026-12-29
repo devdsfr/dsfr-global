@@ -70,4 +70,12 @@ type Repository interface {
 	ListProgressReports(ctx context.Context, userID uuid.UUID) ([]ProgressReport, error)
 	FindProgressReport(ctx context.Context, userID, id uuid.UUID) (*ProgressReport, error)
 	SaveReportCorrections(ctx context.Context, userID, id uuid.UUID, c *ReportCorrections) error
+
+	// Source Job: the user's JSearch key (encrypted at rest) and the posting
+	// URLs already imported into their target jobs.
+	FindJobSourceKey(ctx context.Context, userID uuid.UUID) (string, error)
+	SaveJobSourceKey(ctx context.Context, userID uuid.UUID, key string) error
+	DeleteJobSourceKey(ctx context.Context, userID uuid.UUID) error
+	SetJobSourceURL(ctx context.Context, userID, jobID uuid.UUID, url string) error
+	ListJobSourceURLs(ctx context.Context, userID uuid.UUID) (map[string]uuid.UUID, error)
 }

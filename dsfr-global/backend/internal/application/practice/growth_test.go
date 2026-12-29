@@ -1,6 +1,7 @@
 package practice
 
 import (
+	"context"
 	"strings"
 	"testing"
 
@@ -121,5 +122,29 @@ func TestCoachPromptCarriesProfileAndHistory(t *testing.T) {
 func TestSlug(t *testing.T) {
 	if got := slug("Spring Boot 3.x"); got != "spring-boot-3-x" {
 		t.Errorf("got %q", got)
+	}
+}
+
+func TestJourneyLanguage(t *testing.T) {
+	pt := buildJourney(journeyInput{Lang: "pt"})
+	en := buildJourney(journeyInput{Lang: "en"})
+	if pt.Stages[0].Title != "Configure seu perfil" || en.Stages[0].Title != "Set up your profile" {
+		t.Errorf("stage titles: %q / %q", pt.Stages[0].Title, en.Stages[0].Title)
+	}
+	if !strings.Contains(pt.Stages[0].Detail, "currículo") {
+		t.Errorf("setup detail should be Portuguese: %q", pt.Stages[0].Detail)
+	}
+}
+
+func TestLanguageRule(t *testing.T) {
+	ctx := context.Background()
+	if languageRule(WithLang(ctx, "en")) != "" {
+		t.Error("English needs no extra rule")
+	}
+	if r := languageRule(WithLang(ctx, "pt-BR")); !strings.Contains(r, "Brazilian Portuguese") || !strings.Contains(r, "Keep in ENGLISH") {
+		t.Errorf("pt rule: %q", r)
+	}
+	if langFrom(ctx) != "pt" {
+		t.Error("default language is Portuguese")
 	}
 }

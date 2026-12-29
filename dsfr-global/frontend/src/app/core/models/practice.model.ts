@@ -404,3 +404,52 @@ export interface ProgressReport {
   stats: ReportStats;
   corrections: ReportCorrections | null;
 }
+
+// ---- Source Job --------------------------------------------------------------
+
+export interface SourceJob {
+  id: string;
+  source: 'jsearch' | 'himalayas';
+  publisher: string;
+  title: string;
+  company: string;
+  logo: string;
+  location: string;
+  country: string;
+  work_mode: 'remote' | 'hybrid' | 'onsite' | 'unknown';
+  employment_type: string;
+  description: string;
+  apply_url: string;
+  posted_at: string;
+  salary: string;
+  /** 0-100, or -1 when the posting names no technology the matcher knows. */
+  match: number;
+  matched_skills: string[];
+  missing_skills: string[];
+  imported_job_id?: string;
+}
+
+export interface JobSearchResult {
+  source: 'jsearch' | 'himalayas';
+  keywords: string;
+  jobs: SourceJob[];
+  page: number;
+  has_more: boolean;
+  resume_skills: string[];
+  note?: string;
+}
+
+export interface JobSearchFilters {
+  q: string;
+  country: string;
+  remote_only: boolean;
+  date_posted: 'today' | '3days' | 'week' | 'month' | 'all';
+  page: number;
+}
+
+export interface JobSourceSettings {
+  has_key: boolean;
+  masked_key: string;
+  default_keywords: string;
+  resume_skills: string[];
+}

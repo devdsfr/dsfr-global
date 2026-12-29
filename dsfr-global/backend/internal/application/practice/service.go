@@ -678,7 +678,7 @@ func (s *Service) GeneratePrepPack(ctx context.Context, userID uuid.UUID, in Pre
 	if err != nil {
 		return nil, err
 	}
-	prompt := buildPrepPrompt(resume, job)
+	prompt := buildPrepPrompt(resume, job) + languageRule(ctx)
 	text, err := llm.Complete(ctx, prompt, 6000)
 	if err != nil {
 		return nil, err
@@ -771,7 +771,7 @@ func (s *Service) CreateDebrief(ctx context.Context, userID uuid.UUID, in Debrie
 	if err != nil {
 		return nil, err
 	}
-	text, err := llm.Complete(ctx, buildDebriefPrompt(resume, job, in.Notes), 5000)
+	text, err := llm.Complete(ctx, buildDebriefPrompt(resume, job, in.Notes)+languageRule(ctx), 5000)
 	if err != nil {
 		return nil, err
 	}

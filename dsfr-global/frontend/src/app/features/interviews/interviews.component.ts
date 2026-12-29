@@ -16,6 +16,7 @@ import {
 } from '../../core/models/practice.model';
 import { PracticeService } from '../../core/services/practice.service';
 import { ProgressCounterComponent } from '../progress/progress-counter.component';
+import { ProgressStore } from '../../core/services/progress-store.service';
 
 type Stage = 'loading' | 'setup' | 'ready' | 'generating' | 'practicing' | 'finished';
 
@@ -37,7 +38,8 @@ interface SpeechRecognitionLike extends EventTarget {
   standalone: true,
   imports: [RouterLink, ProgressCounterComponent],
   template: `
-    <div class="p-4 sm:p-8 max-w-4xl mx-auto">
+    <!-- Practice happens in English: this screen is never translated. -->
+    <div class="p-4 sm:p-8 max-w-4xl mx-auto" data-i18n-skip>
       @switch (stage()) {
 
         @case ('loading') { <div class="card animate-pulse h-40"></div> }
@@ -617,6 +619,7 @@ export class InterviewsComponent implements OnInit, OnDestroy {
   readonly sessionReport = signal<SessionScore | null>(null);
   /** 10-interview report counter shown on the setup screen. */
   readonly progress = signal<ProgressCounter | null>(null);
+  private readonly progressStore = inject(ProgressStore);
   readonly scoring = signal(false);
 
   metrics(ev: Evaluation) {
@@ -837,7 +840,10 @@ export class InterviewsComponent implements OnInit, OnDestroy {
       next: (report) => {
         this.scoring.set(false);
         this.sessionReport.set(report);
-        if (report.progress) this.progress.set({ ...report.progress, just_completed: false });
+        if (report.progress) {
+          this.progress.set({ ...report.progress, just_completed: false });
+          this.progressStore.set(report.progress);
+        }
         this.loadBreakdown();
       },
       error: (err) => {

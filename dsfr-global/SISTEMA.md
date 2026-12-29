@@ -34,6 +34,7 @@ O fluxo completo do usuário:
 | **Dashboard** | DSFR Score, contadores (entrevistas treinadas, respostas pontuadas, entrevistas reais), calendário de treinos e lista de vagas | Implementado |
 | **My Résumé** | Cadastro do currículo em texto | Implementado |
 | **Target Job** | CRUD de vagas em cards, vaga ativa, atalho para treinar | Implementado |
+| **Source Job** | Busca de vagas por país (JSearch/Google for Jobs com chave do usuário, ou Himalayas grátis), ordenadas pela compatibilidade com o currículo, com botão para adicionar às vagas-alvo | Implementado |
 | **Resume Match** | Nota 0–10 do currículo contra uma vaga e versão adaptada usando só experiência real confirmada | Implementado |
 | **Interviews** | Geração do roteiro, teleprompter, voz da entrevistadora, gravação, relatório final | Implementado |
 | **Progress Reports** | Contador de entrevistas e relatório a cada 10: evolução, erros repetidos, pontos esquecidos e correções das piores respostas | Implementado |
@@ -80,6 +81,25 @@ Inspirado no fluxo do JobStep: pontuar, comparar com a vaga, adaptar.
 Regra central do prompt: nunca inventar empregador, cargo, data, certificação, número ou conquista, nem inflar escopo ("trabalhei em" não vira "liderei"). O que não está no currículo e não foi confirmado fica de fora. Se mesmo assim a nota não chega a 8, a tela diz com honestidade o que falta estudar. Testado contra o Gemini: com Kafka e AWS confirmados, a IA incluiu os dois no cargo certo e não adicionou Kubernetes, Terraform, GraphQL nem Datadog.
 
 Exporta em texto, cópia ou PDF (layout limpo, compatível com ATS, pelo "Salvar como PDF" do navegador). Histórico fica em `resume_tailorings`.
+
+## Idioma do site (PT / EN)
+
+O site abre em português; o seletor PT | EN fica no topo e a escolha fica salva no navegador. **A tela de Interviews fica sempre em inglês** — é o treino.
+
+- **Interface**: escrita em inglês e traduzida na página por um dicionário (`core/i18n/pt.ts`, texto em inglês → português) e alguns padrões para frases com valores. Os templates não mudaram; um texto que faltar no dicionário só aparece em inglês. Áreas com `data-i18n-skip` nunca são traduzidas: a tela de Interviews e todo conteúdo escrito pelo usuário ou pela IA (transcrições, respostas, currículo, vagas).
+- **IA**: o site manda o idioma em cada pedido (`X-App-Lang`). Em português, a IA escreve explicações, avaliações, dicas, "por quê", metas e planos em português, e mantém em inglês tudo que o candidato vai falar ou enviar — respostas-modelo e corrigidas, pitch, perguntas, frases de exemplo, termos de vocabulário, currículo, e-mail. Vale para GAP, relatórios de progresso, Prep Pack, Debrief e Resume Match. O Coach responde no idioma em que a pessoa escreve.
+- **Textos calculados no servidor**: a My Journey e os erros repetidos dos relatórios têm versão em português.
+
+## Source Job
+
+Busca diária de vagas internacionais. **O LinkedIn nunca é raspado** — o contrato de usuário dele proíbe e ele bloqueia servidores; as vagas vêm de APIs públicas:
+
+- **Com chave do JSearch** (RapidAPI, plano grátis ~200 buscas/mês, guardada criptografada): Google for Jobs, que agrega LinkedIn, Indeed, Glassdoor e páginas de carreira — inclui vagas híbridas.
+- **Sem chave**: Himalayas (grátis, sem chave), só vagas 100% remotas; a tela avisa e credita a fonte.
+
+Filtros: termos de busca (padrão montado do currículo, ex. "Java or Go backend engineer"), país, data de publicação e "Só 100% remotas" (desligado por padrão, para híbridas aparecerem). Cada vaga mostra a compatibilidade (quanto da stack da vaga o currículo já tem), as tecnologias que você tem e as que faltam, e o modo (remoto/híbrido/presencial). **+ Adicionar** cria a vaga em Vagas-alvo com título, empresa, senioridade, stack e a descrição completa (com link de candidatura); a vaga fica marcada como adicionada e ganha o atalho para treinar. Adicionar de novo não duplica.
+
+O contador de entrevistas (x/10) também aparece no item Interviews do menu.
 
 ## Progress Reports (a cada 10 entrevistas)
 
@@ -197,6 +217,7 @@ A regra de dependência aponta para dentro: `domain` não conhece Gin, pgx nem p
 | `gap_analyses` | Análises GAP (parte técnica, por vaga) |
 | `coach_messages` | Histórico de conversa com o Coach |
 | `progress_reports` | Relatório a cada 10 entrevistas (estatísticas + correções da IA) |
+| `job_source_settings` | Chave do JSearch do usuário (criptografada) |
 
 As migrations rodam de forma idempotente na subida da API, porque o Neon não tem hook de inicialização. Rodam dentro de um advisory lock do Postgres, para duas instâncias subindo juntas num deploy não travarem uma à outra.
 
@@ -241,6 +262,7 @@ GET|PUT /ai-settings      POST /ai-settings/test
 POST /gap/generate       GET /gap/:jobId
 GET  /journey
 GET  /progress           GET /progress/reports/:id      POST /progress/reports/:id/corrections
+GET  /job-source/search   POST /job-source/import        GET|PUT|DELETE /job-source/settings
 GET|POST|DELETE /coach/messages
 ```
 

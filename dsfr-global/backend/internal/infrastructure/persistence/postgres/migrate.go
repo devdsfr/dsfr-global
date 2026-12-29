@@ -215,6 +215,16 @@ CREATE TABLE IF NOT EXISTS progress_reports (
     UNIQUE (user_id, cycle)
 );
 
+-- Source Job: the user's own JSearch (Google for Jobs) API key, encrypted.
+CREATE TABLE IF NOT EXISTS job_source_settings (
+    user_id     UUID PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    api_key_enc TEXT NOT NULL,
+    updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Where an imported job came from, so search results can show "Added".
+ALTER TABLE jobs ADD COLUMN IF NOT EXISTS source_url TEXT NOT NULL DEFAULT '';
+
 -- Per-user AI provider configuration (BYOK). api_key_enc is AES-GCM encrypted.
 CREATE TABLE IF NOT EXISTS ai_settings (
     user_id     UUID PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,

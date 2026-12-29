@@ -129,7 +129,7 @@ import { PracticeService } from '../../core/services/practice.service';
                     {{ statusLabel(s.status) }}
                   </span>
                   <div class="min-w-0">
-                    <p class="text-sm font-medium">{{ s.skill }}</p>
+                    <p class="text-sm font-medium" data-i18n-skip>{{ s.skill }}</p>
                     @if (s.evidence) { <p class="text-xs text-gray-400 mt-0.5">{{ s.evidence }}</p> }
                   </div>
                 </li>
@@ -168,7 +168,7 @@ import { PracticeService } from '../../core/services/practice.service';
                 @for (s of r.content.soft_skills; track s.skill) {
                   <li>
                     <div class="flex items-center gap-2">
-                      <span class="text-sm font-medium">{{ s.skill }}</span>
+                      <span class="text-sm font-medium" data-i18n-skip>{{ s.skill }}</span>
                       <span class="text-[11px] px-1.5 py-0.5 rounded-full" [class]="badgeClass(s.status)">{{ statusLabel(s.status) }}</span>
                     </div>
                     <p class="text-xs text-gray-400 mt-1">{{ s.tip }}</p>
@@ -187,12 +187,12 @@ import { PracticeService } from '../../core/services/practice.service';
                 @for (v of r.content.vocabulary; track v.term) {
                   <div class="card !p-4">
                     <div class="flex items-start justify-between gap-2">
-                      <p class="font-medium text-brand-hover">{{ v.term }}</p>
+                      <p class="font-medium text-brand-hover" data-i18n-skip>{{ v.term }}</p>
                       <button class="text-xs text-gray-400 hover:text-gray-200 shrink-0" (click)="speak(v.term + '. ' + v.example)"
                               [attr.aria-label]="'Listen to ' + v.term">🔊</button>
                     </div>
                     <p class="text-xs text-gray-400 mt-1">{{ v.meaning }}</p>
-                    <p class="text-sm text-gray-200 mt-2 italic">“{{ v.example }}”</p>
+                    <p class="text-sm text-gray-200 mt-2 italic" data-i18n-skip>“{{ v.example }}”</p>
                   </div>
                 }
               </div>

@@ -73,7 +73,7 @@ func (s *Service) GenerateGap(ctx context.Context, userID uuid.UUID, in GapInput
 
 	var content *career.GapContent
 	for attempt := 1; attempt <= 2; attempt++ {
-		text, callErr := llm.Complete(ctx, buildGapPrompt(resume, job), 5000)
+		text, callErr := llm.Complete(ctx, buildGapPrompt(resume, job)+languageRule(ctx), 5000)
 		if callErr == nil {
 			content, callErr = parseGapContent(text)
 		}

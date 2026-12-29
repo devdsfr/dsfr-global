@@ -3,7 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { environment } from '../../../environments/environment';
-import { AISettings, AITestResult, ProgressOverview, ProgressReport, CoachMessage, Debrief, GapReport, Journey, Evaluation, Interview, InterviewFocus, Job, JobInput, MatchAnalysis, PracticeSession, PrepPack, Resume, Scores, SessionScore, Tailoring, Topic, TopicScore } from '../models/practice.model';
+import { AISettings, AITestResult, JobSearchFilters, JobSearchResult, JobSourceSettings, SourceJob, ProgressOverview, ProgressReport, CoachMessage, Debrief, GapReport, Journey, Evaluation, Interview, InterviewFocus, Job, JobInput, MatchAnalysis, PracticeSession, PrepPack, Resume, Scores, SessionScore, Tailoring, Topic, TopicScore } from '../models/practice.model';
 
 /** Resume, target job and AI interview scripts. */
 @Injectable({ providedIn: 'root' })
@@ -192,5 +192,42 @@ export class PracticeService {
 
   generateReportCorrections(id: string): Observable<ProgressReport> {
     return this.http.post<ProgressReport>(`${this.api}/progress/reports/${id}/corrections`, {});
+  }
+
+  searchJobs(f: JobSearchFilters): Observable<JobSearchResult> {
+    const params: Record<string, string> = {
+      q: f.q,
+      country: f.country,
+      remote_only: String(f.remote_only),
+      date_posted: f.date_posted,
+      page: String(f.page)
+    };
+    return this.http.get<JobSearchResult>(`${this.api}/job-source/search`, { params });
+  }
+
+  importSourceJob(job: SourceJob): Observable<{ id: string; title: string; company: string }> {
+    return this.http.post<{ id: string; title: string; company: string }>(`${this.api}/job-source/import`, {
+      title: job.title,
+      company: job.company,
+      location: job.location,
+      work_mode: job.work_mode,
+      publisher: job.publisher,
+      source: job.source,
+      salary: job.salary,
+      description: job.description,
+      apply_url: job.apply_url
+    });
+  }
+
+  getJobSourceSettings(): Observable<JobSourceSettings> {
+    return this.http.get<JobSourceSettings>(`${this.api}/job-source/settings`);
+  }
+
+  saveJobSourceKey(apiKey: string): Observable<JobSourceSettings> {
+    return this.http.put<JobSourceSettings>(`${this.api}/job-source/settings`, { api_key: apiKey });
+  }
+
+  deleteJobSourceKey(): Observable<void> {
+    return this.http.delete<void>(`${this.api}/job-source/settings`);
   }
 }

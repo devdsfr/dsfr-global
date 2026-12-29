@@ -162,7 +162,7 @@ func (s *Service) ClearJobResume(ctx context.Context, userID, jobID uuid.UUID) e
 }
 
 func analyzeMatch(ctx context.Context, llm Completer, jobText, resumeText string) (*career.MatchAnalysis, error) {
-	text, err := llm.Complete(ctx, buildMatchPrompt(jobText, resumeText), 3000)
+	text, err := llm.Complete(ctx, buildMatchPrompt(jobText, resumeText)+languageRule(ctx), 3000)
 	if err != nil {
 		return nil, err
 	}
@@ -192,7 +192,7 @@ func (s *Service) TailorResume(ctx context.Context, userID uuid.UUID, in TailorI
 		}
 	}
 
-	text, err := llm.Complete(ctx, buildTailorPrompt(in.JobText, in.ResumeText, in.Confirmations), 6000)
+	text, err := llm.Complete(ctx, buildTailorPrompt(in.JobText, in.ResumeText, in.Confirmations)+languageRule(ctx), 6000)
 	if err != nil {
 		return nil, err
 	}

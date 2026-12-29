@@ -85,7 +85,7 @@ import { PracticeService } from '../../core/services/practice.service';
                  [class]="job.is_active ? 'border-brand ring-1 ring-brand/40' : ''">
               <div class="flex items-start justify-between gap-3 mb-3">
                 <div>
-                  <h3 class="font-semibold">{{ job.title }}</h3>
+                  <h3 class="font-semibold" data-i18n-skip>{{ job.title }}</h3>
                   <p class="text-sm text-gray-400">
                     {{ job.company || 'Company not set' }}
                     @if (job.seniority) { <span> · {{ job.seniority }}</span> }
@@ -96,7 +96,7 @@ import { PracticeService } from '../../core/services/practice.service';
                 }
               </div>
               @if (job.stack) {
-                <p class="text-xs text-gray-400 mb-4">{{ job.stack }}</p>
+                <p class="text-xs text-gray-400 mb-4" data-i18n-skip>{{ job.stack }}</p>
               }
 
               <!-- The resume this job uses: tailored for it, or the base one -->
@@ -125,7 +125,7 @@ import { PracticeService } from '../../core/services/practice.service';
                   </div>
                 </div>
                 @if (openResume() === job.id) {
-                  <pre class="mt-2 max-h-64 overflow-auto whitespace-pre-wrap text-xs text-gray-300 font-mono">{{ job.resume_text }}</pre>
+                  <pre class="mt-2 max-h-64 overflow-auto whitespace-pre-wrap text-xs text-gray-300 font-mono" data-i18n-skip>{{ job.resume_text }}</pre>
                 }
               </div>
 

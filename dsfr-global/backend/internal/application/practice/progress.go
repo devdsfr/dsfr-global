@@ -100,7 +100,7 @@ func (s *Service) ProgressReport(ctx context.Context, userID, id uuid.UUID) (*Pr
 	if err != nil {
 		return nil, err
 	}
-	return reportOutput(rep), nil
+	return reportOutput(ctx, rep), nil
 }
 
 // GenerateReportCorrections asks the AI to correct the cycle's weakest answers
@@ -120,7 +120,7 @@ func (s *Service) GenerateReportCorrections(ctx context.Context, userID, id uuid
 
 	var corr *career.ReportCorrections
 	for attempt := 1; attempt <= 2; attempt++ {
-		text, callErr := llm.Complete(ctx, buildCorrectionsPrompt(&rep.Stats), 5000)
+		text, callErr := llm.Complete(ctx, buildCorrectionsPrompt(&rep.Stats)+languageRule(ctx), 5000)
 		if callErr == nil {
 			corr, callErr = parseCorrections(text)
 		}
@@ -136,7 +136,7 @@ func (s *Service) GenerateReportCorrections(ctx context.Context, userID, id uuid
 		return nil, err
 	}
 	rep.Corrections = corr
-	return reportOutput(rep), nil
+	return reportOutput(ctx, rep), nil
 }
 
 // progressAfterSession is called right after an interview is scored.
@@ -214,13 +214,60 @@ func (s *Service) ensureReports(ctx context.Context, userID uuid.UUID) ([]career
 	return sessions, reports, nil
 }
 
-func reportOutput(rep *career.ProgressReport) *ProgressReportOutput {
+func reportOutput(ctx context.Context, rep *career.ProgressReport) *ProgressReportOutput {
+	stats := rep.Stats
+	if langFrom(ctx) == "pt" {
+		issues := make([]career.ReportIssue, len(stats.RecurringIssues))
+		for i, is := range stats.RecurringIssues {
+			is.Tip = issueTipPT(is.Tip)
+			issues[i] = is
+		}
+		stats.RecurringIssues = issues
+	}
 	return &ProgressReportOutput{
 		ID: rep.ID.String(), Cycle: rep.Cycle,
 		FromInterview: (rep.Cycle-1)*career.ReportCycleSize + 1, ToInterview: rep.Cycle * career.ReportCycleSize,
 		PeriodStart: rep.PeriodStart, PeriodEnd: rep.PeriodEnd,
-		Stats: rep.Stats, Corrections: rep.Corrections,
+		Stats: stats, Corrections: rep.Corrections,
 	}
+}
+
+// issueTipsPT translates the scoring engine's tips for the report. Unknown
+// tips are shown as they are.
+var issueTipsPT = map[string]string{
+	`Say "I am", never "I is".`:                                          `Diga "I am", nunca "I is".`,
+	`Say "I have", never "I has".`:                                       `Diga "I have", nunca "I has".`,
+	`Say "I am", never "I are".`:                                         `Diga "I am", nunca "I are".`,
+	`Third person takes -s: "he has".`:                                   `Terceira pessoa leva -s: "he has" (não "he have").`,
+	`Third person takes -s: "she has".`:                                  `Terceira pessoa leva -s: "she has" (não "she have").`,
+	`Third person takes -s: "it has".`:                                   `Terceira pessoa leva -s: "it has" (não "it have").`,
+	`Plural takes "are": "they are".`:                                    `Plural usa "are": "they are" (não "they is").`,
+	`Plural takes "are": "we are".`:                                      `Plural usa "are": "we are" (não "we is").`,
+	`"People" is plural: "people are".`:                                  `"People" é plural: "people are" (não "people is").`,
+	`Drop "more": just "better".`:                                        `Tire o "more": só "better" (não "more better").`,
+	`Drop "more": just "easier".`:                                        `Tire o "more": só "easier" (não "more easier").`,
+	`"Information" has no plural.`:                                       `"Information" não tem plural (nada de "informations").`,
+	`"Advice" has no plural.`:                                            `"Advice" não tem plural (nada de "advices").`,
+	`"Feedback" has no plural.`:                                          `"Feedback" não tem plural (nada de "feedbacks").`,
+	`"Software" has no plural.`:                                          `"Software" não tem plural (nada de "softwares").`,
+	`"Knowledge" has no plural.`:                                         `"Knowledge" não tem plural (nada de "knowledges").`,
+	`Say "explain to me".`:                                               `Diga "explain to me" (não "explain me").`,
+	`Say "I agree".`:                                                     `Diga "I agree" (não "I am agree").`,
+	`Say "depends on".`:                                                  `Diga "depends on" (não "depend of").`,
+	`Use the -ing form: "responsible for making".`:                       `Depois de preposição use -ing: "responsible for making".`,
+	`Use the -ing form: "experience in working".`:                        `Depois de preposição use -ing: "experience in working".`,
+	"Answers too short — aim for 3-5 sentences with a concrete example.": "Respostas curtas demais — mire em 3 a 5 frases com um exemplo concreto.",
+	"Slightly short answers — add one more sentence of detail.":          "Respostas um pouco curtas — acrescente mais uma frase de detalhe.",
+	"Too long — tighten the answer, interviewers value directness.":      "Longas demais — enxugue a resposta, entrevistadores valorizam objetividade.",
+	"Filler words (um, like, basically) — pause instead.":                "Palavras de preenchimento (um, like, basically) — faça uma pausa no lugar.",
+	"You repeated words while thinking — slow down slightly.":            "Você repetiu palavras enquanto pensava — fale um pouco mais devagar.",
+}
+
+func issueTipPT(tip string) string {
+	if pt, ok := issueTipsPT[tip]; ok {
+		return pt
+	}
+	return tip
 }
 
 // ---- Computed part --------------------------------------------------------
@@ -448,7 +495,7 @@ Rules:
 - "corrections": one entry per answer above, in the same order. "question" copied; "you_said" = a short excerpt (max 2 sentences) of what they said, verbatim; "corrected" = how a fluent professional would say THEIR answer — keep their real content and experience, fix the English, add the missing points only if they are clearly implied, never invent achievements, keep it to 3-5 sentences; "errors" = 1-4 real language mistakes from what they said, each with "wrong" (their exact words), "right" and a one-line "why". Ignore obvious speech-to-text artifacts (misrecognized technical words). If an answer has no real language mistakes, return an empty "errors" list and focus "corrected" on structure and missing points.
 - "tips": 4-5 concrete, personal tips based on the recurring issues and their answers (not generic advice).
 - "focus_next": 3 short goals for the next 10 interviews.
-- Write everything in English.
+- Write everything in English unless a LANGUAGE rule below says otherwise.
 
 Respond with ONLY this JSON, no markdown:
 {"summary":"...","corrections":[{"question":"...","you_said":"...","corrected":"...","errors":[{"wrong":"...","right":"...","why":"..."}]}],"tips":["..."],"focus_next":["..."]}`,
