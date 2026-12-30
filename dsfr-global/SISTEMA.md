@@ -147,6 +147,14 @@ Quando tudo fica verde, o nível sobe sozinho e a tela comemora ("você já não
 
 **Histórico.** A tela Níveis de flow mostra os três módulos lado a lado com o gráfico dos últimos 90 dias (fluidez e nota por dia, pontos coloridos pelo nível). Na primeira subida da API após esta versão, os treinos anteriores entram no histórico (tentativas faladas e respostas de entrevista, estas como nível 1 e sem tempo).
 
+## Respostas da IA em JSON (robustez)
+
+Toda geração que espera JSON (roteiro de entrevista, relatório de progresso, GAP, Prep Pack, Debrief, Resume Match, Daily Practice, Resume Talk, correção de fala) passa por `completeJSON` (`application/practice/aijson.go`):
+
+1. **Leitura tolerante** (`decodeAIJSON`): acha o JSON no meio de texto ou markdown, aceita objeto embrulhado em lista e conserta vírgula sobrando, aspas tipográficas, quebra de linha dentro de texto e resposta cortada pelo limite de tokens (fecha o que ficou aberto e mantém o que chegou).
+2. **Autocorreção**: se ainda não der, devolve a resposta à IA pedindo o mesmo conteúdo em JSON válido; depois tenta uma geração nova. Falha de rede é repetida uma vez, sem gastar essas tentativas.
+3. **Mensagem amigável**: só depois de três respostas inutilizáveis o usuário vê um aviso (no idioma do site) sugerindo tentar de novo ou trocar o modelo — nunca o erro técnico do parser.
+
 ## Nota de Fala (Painel)
 
 A **Fala** vem das respostas faladas e cronometradas de qualquer módulo (as últimas 40 amostras do motor de progressão), não mais da fluidez estimada pelo texto — que dava ~99 para quem lia o teleprompter. Cada resposta vale 60% fluidez (travadas, ritmo, vícios) e 40% qualidade (a nota da resposta).

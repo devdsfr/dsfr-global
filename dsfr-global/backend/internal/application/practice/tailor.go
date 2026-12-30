@@ -3,7 +3,6 @@ package practice
 import (
 	"context"
 	"encoding/base64"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
@@ -162,13 +161,12 @@ func (s *Service) ClearJobResume(ctx context.Context, userID, jobID uuid.UUID) e
 }
 
 func analyzeMatch(ctx context.Context, llm Completer, jobText, resumeText string) (*career.MatchAnalysis, error) {
-	text, err := llm.Complete(ctx, buildMatchPrompt(jobText, resumeText)+languageRule(ctx), 3000)
-	if err != nil {
-		return nil, err
-	}
 	var analysis career.MatchAnalysis
-	if err := json.Unmarshal([]byte(extractJSONObject(text)), &analysis); err != nil {
-		return nil, fmt.Errorf("AI returned an unexpected format, try again: %w", err)
+	if err := completeJSON(ctx, llm, buildMatchPrompt(jobText, resumeText)+languageRule(ctx), 4000, func(text string) error {
+		analysis = career.MatchAnalysis{}
+		return decodeAIJSON(text, &analysis)
+	}); err != nil {
+		return nil, err
 	}
 	normalizeAnalysis(&analysis)
 	return &analysis, nil
@@ -192,19 +190,20 @@ func (s *Service) TailorResume(ctx context.Context, userID uuid.UUID, in TailorI
 		}
 	}
 
-	text, err := llm.Complete(ctx, buildTailorPrompt(in.JobText, in.ResumeText, in.Confirmations)+languageRule(ctx), 6000)
-	if err != nil {
-		return nil, err
-	}
 	var rewritten struct {
 		Resume  string   `json:"resume"`
 		Changes []string `json:"changes"`
 	}
-	if err := json.Unmarshal([]byte(extractJSONObject(text)), &rewritten); err != nil {
-		return nil, fmt.Errorf("AI returned an unexpected format, try again: %w", err)
-	}
-	if strings.TrimSpace(rewritten.Resume) == "" {
-		return nil, errors.New("AI returned an empty resume, try again")
+	if err := completeJSON(ctx, llm, buildTailorPrompt(in.JobText, in.ResumeText, in.Confirmations)+languageRule(ctx), 8000, func(text string) error {
+		if err := decodeAIJSON(text, &rewritten); err != nil {
+			return err
+		}
+		if strings.TrimSpace(rewritten.Resume) == "" {
+			return emptyAIReply("resume")
+		}
+		return nil
+	}); err != nil {
+		return nil, err
 	}
 	if rewritten.Changes == nil {
 		rewritten.Changes = []string{}
@@ -336,17 +335,6 @@ func stripFences(text string) string {
 		text = strings.TrimPrefix(text, fence)
 	}
 	return strings.TrimSuffix(strings.TrimSpace(text), "```")
-}
-
-// extractJSONObject returns the outermost {...} of a model response.
-func extractJSONObject(text string) string {
-	text = stripFences(text)
-	start := strings.Index(text, "{")
-	end := strings.LastIndex(text, "}")
-	if start < 0 || end < start {
-		return text
-	}
-	return text[start : end+1]
 }
 
 // normalizeAnalysis clamps scores and guarantees non-nil slices (a nil slice

@@ -2,8 +2,6 @@ package practice
 
 import (
 	"context"
-	"encoding/json"
-	"errors"
 	"fmt"
 	"math"
 	"strings"
@@ -12,7 +10,6 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/dsfr-global/backend/internal/domain/career"
-	"github.com/dsfr-global/backend/internal/infrastructure/ai"
 )
 
 // Speaking practice engine shared by Daily Practice and Resume Talk.
@@ -374,17 +371,11 @@ func (s *Service) CorrectAttempt(ctx context.Context, userID, attemptID uuid.UUI
 		question = a.Prompt
 	}
 	var corr *career.SpeechCorrection
-	for attempt := 1; attempt <= 2; attempt++ {
-		text, callErr := llm.Complete(ctx, buildSpeechCorrectionPrompt(it, question, a)+languageRule(ctx), 2500)
-		if callErr == nil {
-			corr, callErr = parseSpeechCorrection(text)
-		}
-		if callErr == nil {
-			break
-		}
-		if attempt == 2 || errors.Is(callErr, ai.ErrNotConfigured) {
-			return nil, callErr
-		}
+	if err := completeJSON(ctx, llm, buildSpeechCorrectionPrompt(it, question, a)+languageRule(ctx), 2500, func(text string) (callErr error) {
+		corr, callErr = parseSpeechCorrection(text)
+		return callErr
+	}); err != nil {
+		return nil, err
 	}
 	if err := s.repo.SaveSpeechCorrection(ctx, userID, attemptID, corr); err != nil {
 		return nil, err
@@ -421,7 +412,7 @@ func parseSpeechCorrection(text string) (*career.SpeechCorrection, error) {
 		return nil, err
 	}
 	if strings.TrimSpace(c.Corrected) == "" {
-		return nil, fmt.Errorf("AI returned an empty correction, try again")
+		return nil, emptyAIReply("correction")
 	}
 	if c.Errors == nil {
 		c.Errors = []career.LanguageError{}
@@ -521,8 +512,8 @@ func rankFor(xp int) string {
 
 // jsonUnmarshalObject parses the JSON object inside an AI answer.
 func jsonUnmarshalObject(text string, v any) error {
-	if err := json.Unmarshal([]byte(extractJSONObject(text)), v); err != nil {
-		return fmt.Errorf("AI returned an unexpected format, try again: %w", err)
+	if err := decodeAIJSON(text, v); err != nil {
+		return err
 	}
 	return nil
 }

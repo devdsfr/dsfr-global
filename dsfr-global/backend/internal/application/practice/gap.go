@@ -2,8 +2,6 @@ package practice
 
 import (
 	"context"
-	"encoding/json"
-	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -11,7 +9,6 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/dsfr-global/backend/internal/domain/career"
-	"github.com/dsfr-global/backend/internal/infrastructure/ai"
 )
 
 // GapInput selects the job to analyze.
@@ -72,17 +69,11 @@ func (s *Service) GenerateGap(ctx context.Context, userID uuid.UUID, in GapInput
 	}
 
 	var content *career.GapContent
-	for attempt := 1; attempt <= 2; attempt++ {
-		text, callErr := llm.Complete(ctx, buildGapPrompt(resume, job)+languageRule(ctx), 5000)
-		if callErr == nil {
-			content, callErr = parseGapContent(text)
-		}
-		if callErr == nil {
-			break
-		}
-		if attempt == 2 || errors.Is(callErr, ai.ErrNotConfigured) {
-			return nil, callErr
-		}
+	if err := completeJSON(ctx, llm, buildGapPrompt(resume, job)+languageRule(ctx), 5000, func(text string) (callErr error) {
+		content, callErr = parseGapContent(text)
+		return callErr
+	}); err != nil {
+		return nil, err
 	}
 
 	gap := &career.GapAnalysis{ID: uuid.New(), UserID: userID, JobID: jobID,
@@ -191,11 +182,11 @@ Respond with ONLY this JSON, no markdown, no commentary:
 
 func parseGapContent(text string) (*career.GapContent, error) {
 	var c career.GapContent
-	if err := json.Unmarshal([]byte(extractJSONObject(text)), &c); err != nil {
-		return nil, fmt.Errorf("AI returned an unexpected format, try again: %w", err)
+	if err := decodeAIJSON(text, &c); err != nil {
+		return nil, err
 	}
 	if len(c.Skills) == 0 {
-		return nil, fmt.Errorf("AI returned an empty analysis, try again")
+		return nil, emptyAIReply("analysis")
 	}
 	normalizeGap(&c)
 	return &c, nil

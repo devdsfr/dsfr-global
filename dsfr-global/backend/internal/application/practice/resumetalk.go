@@ -2,14 +2,12 @@ package practice
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"strings"
 
 	"github.com/google/uuid"
 
 	"github.com/dsfr-global/backend/internal/domain/career"
-	"github.com/dsfr-global/backend/internal/infrastructure/ai"
 )
 
 // Resume Talk: the spoken résumé. The opening of almost every international
@@ -142,20 +140,14 @@ func (s *Service) GenerateResumeTalk(ctx context.Context, userID uuid.UUID) (*Re
 		return nil, err
 	}
 	var draft resumeTalkDraft
-	for attempt := 1; attempt <= 2; attempt++ {
-		text, callErr := llm.Complete(ctx, buildResumeTalkPrompt(resume.RawText, max(minStars-stars, 0)), 7000)
-		if callErr == nil {
-			callErr = jsonUnmarshalObject(text, &draft)
-			if callErr == nil && strings.TrimSpace(draft.Pitch.Script) == "" && len(draft.Experiences) == 0 {
-				callErr = fmt.Errorf("AI returned an empty draft, try again")
-			}
+	if err := completeJSON(ctx, llm, buildResumeTalkPrompt(resume.RawText, max(minStars-stars, 0)), 7000, func(text string) (callErr error) {
+		callErr = jsonUnmarshalObject(text, &draft)
+		if callErr == nil && strings.TrimSpace(draft.Pitch.Script) == "" && len(draft.Experiences) == 0 {
+			callErr = emptyAIReply("draft")
 		}
-		if callErr == nil {
-			break
-		}
-		if attempt == 2 || errors.Is(callErr, ai.ErrNotConfigured) {
-			return nil, callErr
-		}
+		return callErr
+	}); err != nil {
+		return nil, err
 	}
 
 	sort := len(items)
@@ -266,20 +258,14 @@ func (s *Service) PitchForJob(ctx context.Context, userID uuid.UUID, in PitchFor
 		return nil, err
 	}
 	var p resumeTalkPiece
-	for attempt := 1; attempt <= 2; attempt++ {
-		text, callErr := llm.Complete(ctx, buildJobPitchPrompt(resume.RawText, job), 2500)
-		if callErr == nil {
-			callErr = jsonUnmarshalObject(text, &p)
-			if callErr == nil && strings.TrimSpace(p.Script) == "" {
-				callErr = fmt.Errorf("AI returned an empty pitch, try again")
-			}
+	if err := completeJSON(ctx, llm, buildJobPitchPrompt(resume.RawText, job), 2500, func(text string) (callErr error) {
+		callErr = jsonUnmarshalObject(text, &p)
+		if callErr == nil && strings.TrimSpace(p.Script) == "" {
+			callErr = emptyAIReply("pitch")
 		}
-		if callErr == nil {
-			break
-		}
-		if attempt == 2 || errors.Is(callErr, ai.ErrNotConfigured) {
-			return nil, callErr
-		}
+		return callErr
+	}); err != nil {
+		return nil, err
 	}
 
 	items, err := s.repo.ListSpeechItems(ctx, userID, "resume", nil)
@@ -414,20 +400,14 @@ func (s *Service) RewriteFromNotes(ctx context.Context, userID, id uuid.UUID) (*
 		return nil, err
 	}
 	var p resumeTalkPiece
-	for attempt := 1; attempt <= 2; attempt++ {
-		text, callErr := llm.Complete(ctx, buildRewritePrompt(it, resumeText), 2500)
-		if callErr == nil {
-			callErr = jsonUnmarshalObject(text, &p)
-			if callErr == nil && strings.TrimSpace(p.Script) == "" {
-				callErr = fmt.Errorf("AI returned an empty text, try again")
-			}
+	if err := completeJSON(ctx, llm, buildRewritePrompt(it, resumeText), 2500, func(text string) (callErr error) {
+		callErr = jsonUnmarshalObject(text, &p)
+		if callErr == nil && strings.TrimSpace(p.Script) == "" {
+			callErr = emptyAIReply("text")
 		}
-		if callErr == nil {
-			break
-		}
-		if attempt == 2 || errors.Is(callErr, ai.ErrNotConfigured) {
-			return nil, callErr
-		}
+		return callErr
+	}); err != nil {
+		return nil, err
 	}
 	it.Script = strings.TrimSpace(p.Script)
 	it.Points, it.FollowUps = nonNil(p.Points), nonNil(p.FollowUps)

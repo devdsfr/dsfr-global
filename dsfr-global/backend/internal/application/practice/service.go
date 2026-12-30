@@ -2,8 +2,6 @@ package practice
 
 import (
 	"context"
-	"encoding/json"
-	"errors"
 	"fmt"
 	"math/rand"
 	"strings"
@@ -183,21 +181,15 @@ func (s *Service) GenerateInterview(ctx context.Context, userID uuid.UUID, in Ge
 	// Best effort: without history the script is still valid, just less fresh.
 	previous, _ := s.repo.RecentQuestions(ctx, userID, 5)
 
-	// One retry: model output is occasionally cut off or malformed, and a second
-	// attempt almost always succeeds — better than bouncing the error to the user.
+	// Model output is occasionally cut off or malformed: completeJSON decodes it
+	// tolerantly, asks the model to fix it and retries before giving up.
 	var turns []career.InterviewTurn
-	for attempt := 1; attempt <= 2; attempt++ {
-		prompt := buildPrompt(resume, job, level, topics, focus, previous, newVariety())
-		text, callErr := llm.Complete(ctx, prompt, 4000)
-		if callErr == nil {
-			turns, callErr = parseTurns(text)
-		}
-		if callErr == nil {
-			break
-		}
-		if attempt == 2 || errors.Is(callErr, ai.ErrNotConfigured) {
-			return nil, callErr
-		}
+	prompt := buildPrompt(resume, job, level, topics, focus, previous, newVariety())
+	if err := completeJSON(ctx, llm, prompt, 6000, func(text string) (callErr error) {
+		turns, callErr = parseTurns(text)
+		return callErr
+	}); err != nil {
+		return nil, err
 	}
 
 	interview := &career.Interview{ID: uuid.New(), UserID: userID, Level: level,
@@ -387,25 +379,14 @@ func topicIDList() string {
 }
 
 func parseTurns(text string) ([]career.InterviewTurn, error) {
-	// Strip accidental markdown fences and find the JSON object.
-	text = strings.TrimSpace(text)
-	text = strings.TrimPrefix(text, "```json")
-	text = strings.TrimPrefix(text, "```")
-	text = strings.TrimSuffix(text, "```")
-	if i := strings.Index(text, "{"); i > 0 {
-		text = text[i:]
-	}
-	if i := strings.LastIndex(text, "}"); i >= 0 {
-		text = text[:i+1]
-	}
 	var payload struct {
 		Turns []career.InterviewTurn `json:"turns"`
 	}
-	if err := json.Unmarshal([]byte(text), &payload); err != nil {
-		return nil, fmt.Errorf("AI returned an unexpected format, try again: %w", err)
+	if err := decodeAIJSON(text, &payload); err != nil {
+		return nil, err
 	}
 	if len(payload.Turns) == 0 {
-		return nil, fmt.Errorf("AI returned an empty script, try again")
+		return nil, emptyAIReply("script")
 	}
 	// A hallucinated topic id would land in the database and split the
 	// breakdown into a phantom row, so anything outside the catalogue is
@@ -680,24 +661,6 @@ fluent English that never makes the point does not. List each rubric item under
 	return b.String()
 }
 
-func parseEvaluation(text string) (*EvaluationOutput, error) {
-	text = strings.TrimSpace(text)
-	text = strings.TrimPrefix(text, "```json")
-	text = strings.TrimPrefix(text, "```")
-	text = strings.TrimSuffix(text, "```")
-	if i := strings.Index(text, "{"); i > 0 {
-		text = text[i:]
-	}
-	if i := strings.LastIndex(text, "}"); i >= 0 {
-		text = text[:i+1]
-	}
-	var out EvaluationOutput
-	if err := json.Unmarshal([]byte(text), &out); err != nil {
-		return nil, fmt.Errorf("AI returned an unexpected format, try again: %w", err)
-	}
-	return &out, nil
-}
-
 // GeneratePrepPack builds a personalized study dossier for one job: likely
 // questions with model answers grounded in the résumé, smart questions to ask,
 // and the profile's weak points versus the job with how to address them.
@@ -720,12 +683,11 @@ func (s *Service) GeneratePrepPack(ctx context.Context, userID uuid.UUID, in Pre
 		return nil, err
 	}
 	prompt := buildPrepPrompt(resume, job) + languageRule(ctx)
-	text, err := llm.Complete(ctx, prompt, 6000)
-	if err != nil {
-		return nil, err
-	}
-	content, err := parsePrepContent(text)
-	if err != nil {
+	var content *career.PrepContent
+	if err := completeJSON(ctx, llm, prompt, 6000, func(text string) (e error) {
+		content, e = parsePrepContent(text)
+		return e
+	}); err != nil {
 		return nil, err
 	}
 
@@ -769,22 +731,12 @@ Answers should be professional but natural to speak. Respond with ONLY this JSON
 }
 
 func parsePrepContent(text string) (*career.PrepContent, error) {
-	text = strings.TrimSpace(text)
-	text = strings.TrimPrefix(text, "```json")
-	text = strings.TrimPrefix(text, "```")
-	text = strings.TrimSuffix(text, "```")
-	if i := strings.Index(text, "{"); i > 0 {
-		text = text[i:]
-	}
-	if i := strings.LastIndex(text, "}"); i >= 0 {
-		text = text[:i+1]
-	}
 	var content career.PrepContent
-	if err := json.Unmarshal([]byte(text), &content); err != nil {
-		return nil, fmt.Errorf("AI returned an unexpected format, try again: %w", err)
+	if err := decodeAIJSON(text, &content); err != nil {
+		return nil, err
 	}
 	if len(content.LikelyQuestions) == 0 {
-		return nil, fmt.Errorf("AI returned an empty prep pack, try again")
+		return nil, emptyAIReply("prep pack")
 	}
 	return &content, nil
 }
@@ -812,12 +764,11 @@ func (s *Service) CreateDebrief(ctx context.Context, userID uuid.UUID, in Debrie
 	if err != nil {
 		return nil, err
 	}
-	text, err := llm.Complete(ctx, buildDebriefPrompt(resume, job, in.Notes)+languageRule(ctx), 5000)
-	if err != nil {
-		return nil, err
-	}
-	content, err := parseDebriefContent(text)
-	if err != nil {
+	var content *career.DebriefContent
+	if err := completeJSON(ctx, llm, buildDebriefPrompt(resume, job, in.Notes)+languageRule(ctx), 5000, func(text string) (e error) {
+		content, e = parseDebriefContent(text)
+		return e
+	}); err != nil {
 		return nil, err
 	}
 
@@ -871,19 +822,9 @@ Respond with ONLY this JSON, no markdown, no commentary:
 }
 
 func parseDebriefContent(text string) (*career.DebriefContent, error) {
-	text = strings.TrimSpace(text)
-	text = strings.TrimPrefix(text, "```json")
-	text = strings.TrimPrefix(text, "```")
-	text = strings.TrimSuffix(text, "```")
-	if i := strings.Index(text, "{"); i > 0 {
-		text = text[i:]
-	}
-	if i := strings.LastIndex(text, "}"); i >= 0 {
-		text = text[:i+1]
-	}
 	var content career.DebriefContent
-	if err := json.Unmarshal([]byte(text), &content); err != nil {
-		return nil, fmt.Errorf("AI returned an unexpected format, try again: %w", err)
+	if err := decodeAIJSON(text, &content); err != nil {
+		return nil, err
 	}
 	if content.Score < 0 {
 		content.Score = 0

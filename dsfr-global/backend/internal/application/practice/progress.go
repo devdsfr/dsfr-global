@@ -2,8 +2,6 @@ package practice
 
 import (
 	"context"
-	"encoding/json"
-	"errors"
 	"fmt"
 	"sort"
 	"strings"
@@ -12,7 +10,6 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/dsfr-global/backend/internal/domain/career"
-	"github.com/dsfr-global/backend/internal/infrastructure/ai"
 )
 
 // Progress reports: every 10 completed mock interviews close a cycle. The
@@ -119,17 +116,12 @@ func (s *Service) GenerateReportCorrections(ctx context.Context, userID, id uuid
 	}
 
 	var corr *career.ReportCorrections
-	for attempt := 1; attempt <= 2; attempt++ {
-		text, callErr := llm.Complete(ctx, buildCorrectionsPrompt(&rep.Stats)+languageRule(ctx), 5000)
-		if callErr == nil {
-			corr, callErr = parseCorrections(text)
-		}
-		if callErr == nil {
-			break
-		}
-		if attempt == 2 || errors.Is(callErr, ai.ErrNotConfigured) {
-			return nil, callErr
-		}
+	// 8000 tokens: 10 answers with corrections don't get cut off mid-JSON.
+	if err := completeJSON(ctx, llm, buildCorrectionsPrompt(&rep.Stats)+languageRule(ctx), 8000, func(text string) (e error) {
+		corr, e = parseCorrections(text)
+		return e
+	}); err != nil {
+		return nil, err
 	}
 	corr.GeneratedAt = time.Now().UTC()
 	if err := s.repo.SaveReportCorrections(ctx, userID, id, corr); err != nil {
@@ -504,11 +496,11 @@ Respond with ONLY this JSON, no markdown:
 
 func parseCorrections(text string) (*career.ReportCorrections, error) {
 	var c career.ReportCorrections
-	if err := json.Unmarshal([]byte(extractJSONObject(text)), &c); err != nil {
-		return nil, fmt.Errorf("AI returned an unexpected format, try again: %w", err)
+	if err := decodeAIJSON(text, &c); err != nil {
+		return nil, err
 	}
 	if strings.TrimSpace(c.Summary) == "" && len(c.Corrections) == 0 {
-		return nil, fmt.Errorf("AI returned an empty report, try again")
+		return nil, emptyAIReply("report")
 	}
 	if c.Corrections == nil {
 		c.Corrections = []career.AnswerCorrection{}

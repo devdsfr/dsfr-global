@@ -2,7 +2,6 @@ package practice
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -10,7 +9,6 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/dsfr-global/backend/internal/domain/career"
-	"github.com/dsfr-global/backend/internal/infrastructure/ai"
 )
 
 // Daily Practice: the user notes in Portuguese what they said in each of the
@@ -192,24 +190,18 @@ func (s *Service) PrepareDaily(ctx context.Context, userID uuid.UUID, day string
 	}
 
 	var coaches []dailyCoach
-	for attempt := 1; attempt <= 2; attempt++ {
-		text, callErr := llm.Complete(ctx, buildDailyPrompt(todo), 4000)
-		if callErr == nil {
-			var parsed struct {
-				Dailies []dailyCoach `json:"dailies"`
-			}
-			callErr = jsonUnmarshalObject(text, &parsed)
-			coaches = parsed.Dailies
-			if callErr == nil && len(coaches) == 0 {
-				callErr = fmt.Errorf("AI returned no dailies, try again")
-			}
+	if err := completeJSON(ctx, llm, buildDailyPrompt(todo), 4000, func(text string) (callErr error) {
+		var parsed struct {
+			Dailies []dailyCoach `json:"dailies"`
 		}
-		if callErr == nil {
-			break
+		callErr = jsonUnmarshalObject(text, &parsed)
+		coaches = parsed.Dailies
+		if callErr == nil && len(coaches) == 0 {
+			callErr = emptyAIReply("dailies")
 		}
-		if attempt == 2 || errors.Is(callErr, ai.ErrNotConfigured) {
-			return nil, callErr
-		}
+		return callErr
+	}); err != nil {
+		return nil, err
 	}
 
 	for i, it := range todo {

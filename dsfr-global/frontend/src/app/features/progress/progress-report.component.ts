@@ -173,7 +173,7 @@ interface DimRow {
                 } @else {
                   <p class="text-sm text-gray-400 mb-4">Your AI coach will correct your {{ r.stats.weakest.length }} weakest answers and explain each mistake.</p>
                 }
-                <button class="btn-primary" (click)="generate()">✨ {{ genError() ? 'Try again' : 'Generate corrections' }}</button>
+                <button class="btn-primary" (click)="generate()"><span aria-hidden="true">✨</span>&ngsp;<span>{{ genError() ? 'Try again' : 'Generate corrections' }}</span></button>
               </div>
             } @else {
               <div class="card text-center py-8">
