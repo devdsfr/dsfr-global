@@ -78,4 +78,24 @@ type Repository interface {
 	DeleteJobSourceKey(ctx context.Context, userID uuid.UUID) error
 	SetJobSourceURL(ctx context.Context, userID, jobID uuid.UUID, url string) error
 	ListJobSourceURLs(ctx context.Context, userID uuid.UUID) (map[string]uuid.UUID, error)
+
+	// Speaking practice (Daily Practice and Resume Talk).
+	GetDailyTeams(ctx context.Context, userID uuid.UUID) ([]string, error)
+	SaveDailyTeams(ctx context.Context, userID uuid.UUID, teams []string) error
+	// UpsertDailyItem creates or updates the notes of one daily (user+day+team).
+	UpsertDailyItem(ctx context.Context, item *SpeechItem) error
+	ListSpeechItems(ctx context.Context, userID uuid.UUID, module string, day *time.Time) ([]SpeechItem, error)
+	FindSpeechItem(ctx context.Context, userID, id uuid.UUID) (*SpeechItem, error)
+	CreateSpeechItem(ctx context.Context, item *SpeechItem) error
+	UpdateSpeechItem(ctx context.Context, item *SpeechItem) error
+	DeleteSpeechItem(ctx context.Context, userID, id uuid.UUID) error
+	SaveSpeechAttempt(ctx context.Context, a *SpeechAttempt) error
+	ListSpeechAttempts(ctx context.Context, userID, itemID uuid.UUID, limit int) ([]SpeechAttempt, error)
+	FindSpeechAttempt(ctx context.Context, userID, id uuid.UUID) (*SpeechAttempt, error)
+	SaveSpeechCorrection(ctx context.Context, userID, id uuid.UUID, c *SpeechCorrection) error
+	// RecentSpeechAttempts returns the latest main attempts of a module.
+	RecentSpeechAttempts(ctx context.Context, userID uuid.UUID, module string, limit int) ([]SpeechAttempt, error)
+	ListDailyDays(ctx context.Context, userID uuid.UUID, limit int) ([]DailyDay, error)
+	// SpeechStats groups attempts by local day (tz is an IANA zone name).
+	SpeechStats(ctx context.Context, userID uuid.UUID, module string, since time.Time, tz string) ([]SpeechDayStat, error)
 }

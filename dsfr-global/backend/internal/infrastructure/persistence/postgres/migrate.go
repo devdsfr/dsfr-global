@@ -225,6 +225,69 @@ CREATE TABLE IF NOT EXISTS job_source_settings (
 -- Where an imported job came from, so search results can show "Added".
 ALTER TABLE jobs ADD COLUMN IF NOT EXISTS source_url TEXT NOT NULL DEFAULT '';
 
+-- Speaking practice: Daily Practice (stand-ups replayed in English) and
+-- Resume Talk (the spoken résumé). One table of items, one of attempts.
+CREATE TABLE IF NOT EXISTS speech_settings (
+    user_id     UUID PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    daily_teams JSONB NOT NULL DEFAULT '[]'::jsonb,
+    updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS speech_items (
+    id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id    UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    module     VARCHAR(10) NOT NULL CHECK (module IN ('daily','resume')),
+    kind       VARCHAR(20) NOT NULL,
+    title      TEXT NOT NULL DEFAULT '',
+    prompt     TEXT NOT NULL DEFAULT '',
+    notes_pt   TEXT NOT NULL DEFAULT '',
+    script     TEXT NOT NULL DEFAULT '',
+    points     JSONB NOT NULL DEFAULT '[]'::jsonb,
+    phrases    JSONB NOT NULL DEFAULT '[]'::jsonb,
+    follow_ups JSONB NOT NULL DEFAULT '[]'::jsonb,
+    day        DATE,
+    team       TEXT NOT NULL DEFAULT '',
+    job_id     UUID REFERENCES jobs(id) ON DELETE CASCADE,
+    level      INT NOT NULL DEFAULT 1,
+    best_score INT NOT NULL DEFAULT 0,
+    attempts   INT NOT NULL DEFAULT 0,
+    sort       INT NOT NULL DEFAULT 0,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_speech_daily ON speech_items (user_id, day, team) WHERE module = 'daily';
+CREATE INDEX IF NOT EXISTS idx_speech_items_user ON speech_items (user_id, module, day);
+
+CREATE TABLE IF NOT EXISTS speech_attempts (
+    id               UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id          UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    item_id          UUID NOT NULL REFERENCES speech_items(id) ON DELETE CASCADE,
+    support          INT NOT NULL DEFAULT 1,
+    kind             VARCHAR(10) NOT NULL DEFAULT 'main',
+    prompt           TEXT NOT NULL DEFAULT '',
+    transcript       TEXT NOT NULL DEFAULT '',
+    duration_ms      INT NOT NULL DEFAULT 0,
+    long_pauses      INT NOT NULL DEFAULT 0,
+    longest_pause_ms INT NOT NULL DEFAULT 0,
+    words            INT NOT NULL DEFAULT 0,
+    wpm              INT NOT NULL DEFAULT 0,
+    fillers          INT NOT NULL DEFAULT 0,
+    flow             INT NOT NULL DEFAULT 0,
+    coverage         INT NOT NULL DEFAULT -1,
+    grammar          INT NOT NULL DEFAULT 0,
+    score            INT NOT NULL DEFAULT 0,
+    xp               INT NOT NULL DEFAULT 0,
+    covered          JSONB NOT NULL DEFAULT '[]'::jsonb,
+    missed           JSONB NOT NULL DEFAULT '[]'::jsonb,
+    tips             JSONB NOT NULL DEFAULT '[]'::jsonb,
+    correction       JSONB,
+    created_at       TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_speech_attempts_item ON speech_attempts (item_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_speech_attempts_user ON speech_attempts (user_id, created_at DESC);
+
 -- Per-user AI provider configuration (BYOK). api_key_enc is AES-GCM encrypted.
 CREATE TABLE IF NOT EXISTS ai_settings (
     user_id     UUID PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,

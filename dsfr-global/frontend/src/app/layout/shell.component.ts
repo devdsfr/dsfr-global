@@ -137,6 +137,8 @@ export class ShellComponent {
     { label: 'Source Job', path: '/source-job', icon: '🔎' },
     { label: 'Resume Match', path: '/tailor', icon: '🧩' },
     { label: 'Interviews', path: '/interviews', icon: '🎤' },
+    { label: 'Daily Practice', path: '/daily', icon: '🗣️' },
+    { label: 'Resume Talk', path: '/resume-talk', icon: '🎙️' },
     { label: 'Progress Reports', path: '/progress', icon: '🏁' },
     { label: 'Prep Pack', path: '/prep', icon: '📋' },
     { label: 'Debrief', path: '/debrief', icon: '📝' },

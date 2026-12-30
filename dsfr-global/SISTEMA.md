@@ -37,6 +37,8 @@ O fluxo completo do usuário:
 | **Source Job** | Busca de vagas por país (JSearch/Google for Jobs com chave do usuário, ou Himalayas grátis), ordenadas pela compatibilidade com o currículo, com botão para adicionar às vagas-alvo | Implementado |
 | **Resume Match** | Nota 0–10 do currículo contra uma vaga e versão adaptada usando só experiência real confirmada | Implementado |
 | **Interviews** | Geração do roteiro, teleprompter, voz da entrevistadora, gravação, relatório final | Implementado |
+| **Daily Practice** | Refaz em inglês as dailies reais do dia (até 6, nomes editáveis): rascunho em português, versão em inglês pela IA, treino falado com 3 níveis de apoio, pergunta surpresa do tech lead e histórico por data | Implementado |
+| **Resume Talk** | Currículo falado: pitch de 60–90s (base e um por vaga-alvo), cada experiência, histórias STAR e perguntas clássicas, com o mesmo treino falado | Implementado |
 | **Progress Reports** | Contador de entrevistas e relatório a cada 10: evolução, erros repetidos, pontos esquecidos e correções das piores respostas | Implementado |
 | **Prep Pack** | Dossiê de preparação por vaga | Implementado |
 | **Debrief** | Análise de entrevista real, com ditado por voz | Implementado |
@@ -101,6 +103,20 @@ Filtros: termos de busca (padrão montado do currículo, ex. "Java or Go backend
 
 O contador de entrevistas (x/10) também aparece no item Interviews do menu.
 
+## Treino falado: Daily Practice e Resume Talk
+
+Os dois módulos usam o mesmo motor. Cada coisa a treinar (uma daily, o pitch, uma experiência, uma história STAR, uma pergunta) é um **item** com roteiro em inglês, pontos-chave, frases-âncora (PT → EN) e perguntas de acompanhamento.
+
+- **Níveis de apoio:** 📜 roteiro completo → 🔑 só palavras-chave → 🎯 sem apoio. O próximo nível abre com nota 75+ no atual; o item fica **dominado** com 80+ sem apoio. Sem apoio, a resposta modelo só aparece depois de falar. A daily sugere o nível do dia (3 tentativas com média 75+ num nível → sugere o próximo).
+- **Gravação:** reconhecimento de voz do navegador (en-US). Silêncio de 2,5s ou mais entre palavras conta como **travada**; o tempo de fala termina na última palavra ouvida. A transcrição pode ser corrigida antes de avaliar; sem microfone, dá para digitar.
+- **Nota (sem IA):** fluidez (travadas por minuto, ritmo de 100–165 palavras/min, vícios de linguagem) 45%, cobertura dos pontos-chave 35%, gramática 20%. Na pergunta surpresa não há roteiro: fluidez 75% e gramática 25%. XP = nota/10 × 1 / 1,5 / 2 conforme o apoio (metade na pergunta surpresa). Dicas em português: travadas, pitch fora dos 60–90s, ritmo, vícios, pontos esquecidos, erros de gramática.
+- **Correção com IA** (opcional, por tentativa): texto corrigido, erros explicados e uma dica.
+- **Evolução:** sequência de dias, XP total, nível (Iniciante → Engenheiro fluente), esta semana x semana passada (tentativas, minutos falando, nota, fluidez, travadas por minuto) e gráfico dos últimos 28 dias.
+
+**Daily Practice.** Rascunho dos 3 blocos com cronômetro (meta: menos de 2 min). Uma única chamada de IA escreve as três versões em inglês ("Yesterday I…", "Today I'm going to…", "I'm blocked by…"), usando só fatos das anotações. Mudar a anotação descarta a versão em inglês antiga, mas mantém o progresso. Qualquer dia anterior pode ser reaberto e repetido pelo histórico.
+
+**Resume Talk.** "Gerar a partir do meu currículo" cria, numa chamada, o que falta: pitch base, uma peça por experiência, pelo menos 3 histórias STAR e as 4 perguntas clássicas (por que empresa internacional, por que sair, maior desafio técnico, conflito no time) — sem inventar fatos; detalhes ausentes viram `[colchetes]` para preencher. Nunca sobrescreve itens existentes e não chama a IA se não falta nada. Pitch por vaga-alvo, histórias novas a partir de anotações em português ("Reescrever a partir das anotações") e edição manual do roteiro.
+
 ## Progress Reports (a cada 10 entrevistas)
 
 Cada entrevista simulada concluída conta, inclusive replays. A tela de entrevistas mostra o contador ("3/10 — 7 interviews to your next progress report"). Na 10ª, 20ª etc., o resultado da sessão já traz o aviso com o link do relatório novo.
@@ -146,6 +162,7 @@ A IA entra só onde precisa de criatividade e conhecimento de mundo:
 - Analisar o debrief da entrevista real
 - GAP Analysis (parte técnica)
 - Conversa com o Coach
+- Versão em inglês das dailies, roteiros do Resume Talk e correção de tentativas faladas
 
 **Bring Your Own Key (BYOK).** Cada usuário cadastra a própria chave, e ela é gravada **criptografada com AES-256-GCM**. A API nunca devolve a chave completa — só mascarada (`••••••••abcd`). Provedores suportados: Groq (`openai/gpt-oss-120b`, grátis), Gemini (`gemini-flash-latest`), DeepSeek (`deepseek-flash`, pensamento desligado para ser rápido), OpenAI (`gpt-4o-mini`) e Anthropic (`claude-haiku-4.5`). O botão **Test connection** do AI Settings (e o salvamento, automaticamente) manda uma mensagem mínima pelo mesmo caminho que as outras telas usam e mostra se funcionou, o modelo realmente chamado e o tempo de resposta. Se a chave for recusada, aponta o painel do provedor; se o modelo salvo não for um nome válido (um número de projeto, por exemplo), avisa que o padrão foi usado. Se o usuário não tiver chave, o sistema cai na chave do servidor, se houver; senão devolve 503 com mensagem clara.
 
@@ -218,6 +235,9 @@ A regra de dependência aponta para dentro: `domain` não conhece Gin, pgx nem p
 | `coach_messages` | Histórico de conversa com o Coach |
 | `progress_reports` | Relatório a cada 10 entrevistas (estatísticas + correções da IA) |
 | `job_source_settings` | Chave do JSearch do usuário (criptografada) |
+| `speech_settings` | Nomes das dailies do usuário |
+| `speech_items` | Itens do treino falado (dailies por dia e peças do Resume Talk), com nível e melhor nota |
+| `speech_attempts` | Cada tentativa falada com métricas, dicas e correção da IA |
 
 As migrations rodam de forma idempotente na subida da API, porque o Neon não tem hook de inicialização. Rodam dentro de um advisory lock do Postgres, para duas instâncias subindo juntas num deploy não travarem uma à outra.
 
@@ -264,6 +284,16 @@ GET  /journey
 GET  /progress           GET /progress/reports/:id      POST /progress/reports/:id/corrections
 GET  /job-source/search   POST /job-source/import        GET|PUT|DELETE /job-source/settings
 GET|POST|DELETE /coach/messages
+```
+
+**Daily Practice, Resume Talk e treino falado**
+```
+GET|PUT /daily/teams      GET /daily/history
+GET /daily/days/:day      PUT /daily/days/:day/notes      POST /daily/days/:day/prepare[?force=true]
+GET /resume-talk          POST /resume-talk/generate      POST /resume-talk/pitch      POST /resume-talk/items
+PUT|DELETE /speaking/items/:id        POST /speaking/items/:id/rewrite
+GET|POST /speaking/items/:id/attempts POST /speaking/attempts/:id/correct
+GET /speaking/stats?module=daily|resume&tz=&days=
 ```
 
 `GET /healthz` responde fora do prefixo, para o health check do Render.

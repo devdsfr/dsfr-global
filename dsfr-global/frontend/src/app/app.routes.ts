@@ -54,6 +54,18 @@ export const routes: Routes = [
           import('./features/tailor/tailor.component').then((m) => m.TailorComponent)
       },
       {
+        path: 'daily',
+        title: `Daily Practice · ${APP}`,
+        loadComponent: () =>
+          import('./features/daily/daily.component').then((m) => m.DailyComponent)
+      },
+      {
+        path: 'resume-talk',
+        title: `Resume Talk · ${APP}`,
+        loadComponent: () =>
+          import('./features/resume-talk/resume-talk.component').then((m) => m.ResumeTalkComponent)
+      },
+      {
         path: 'ai-settings',
         title: `AI Settings · ${APP}`,
         loadComponent: () =>
