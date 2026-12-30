@@ -735,7 +735,33 @@ export const PT_DICTIONARY: Record<string, string> = {
   'Train now →': 'Treinar agora →',
   'Flow history': 'Histórico de flow',
   'Last 90 days': 'Últimos 90 dias',
-  'No practice in this period yet.': 'Nenhum treino neste período ainda.'
+  'No practice in this period yet.': 'Nenhum treino neste período ainda.',
+
+  // ---- Daily Practice / Resume Talk ----------------------------------------
+  'Interviews': 'Entrevistas',
+  'Read with a draft': 'Lida com rascunho',
+  'Spontaneous': 'Espontânea',
+  'Estimated from text. Speak with the microphone to measure pauses and flow.': 'Estimativa pelo texto. Fale pelo microfone para medir pausas e fluidez.',
+  'Only read speech so far — it counts less.': 'Até agora só fala lida — ela vale menos.',
+  'Weighted by draft level: speaking without a draft counts the most.': 'Ponderada pelo nível de rascunho: falar sem rascunho vale mais.',
+  'Practice again': 'Treine de novo',
+  'Source: your target jobs —': 'Fonte: suas vagas-alvo —',
+  'job': 'vaga',
+  'jobs': 'vagas',
+  ', added by hand or imported from Source Job.': ', cadastradas à mão ou importadas do Source Job.',
+  'Each analysis compares your resume with one of them.': 'Cada análise compara seu currículo com uma delas.',
+  'Find jobs in Source Job': 'Buscar vagas no Source Job',
+  'The analysis compares your resume with one of your target jobs. Add one by hand, or find openings in Source Job and import them.': 'A análise compara seu currículo com uma das suas vagas-alvo. Cadastre uma à mão ou busque vagas no Source Job e importe.',
+  'This analysis was written in English, before the site was in Portuguese.': 'Esta análise foi escrita em inglês, antes de o site estar em português.',
+  'Re-analyze in Portuguese': 'Reanalisar em português',
+  'This analysis was written in English, before the site was in Portuguese. New analyses come in the language you chose.': 'Esta análise foi escrita em inglês, antes de o site estar em português. As novas já saem no idioma que você escolheu.',
+  '🇺🇸 This screen stays in English on purpose: it is your interview practice. The rest of the site follows the language you chose.': '🇺🇸 Esta tela fica em inglês de propósito: é o seu treino de entrevista. O resto do site segue o idioma que você escolheu.',
+  'The saved model doesn\'t look like a model name, so the default model is used instead. To fix it, paste your key again below, leave Model empty and save.': 'O modelo salvo não parece um nome de modelo, então o modelo padrão está sendo usado. Para corrigir, cole sua chave de novo abaixo, deixe o Modelo em branco e salve.',
+  'This doesn\'t look like a model name — model names start with a letter (e.g.': 'Isso não parece um nome de modelo — nomes de modelo começam com letra (ex.:',
+  '). Clear it to use the default.': '). Apague para usar o padrão.',
+  'Clear': 'Apagar',
+  'Leave it empty to use the recommended model.': 'Deixe em branco para usar o modelo recomendado.',
+  'Java or Go backend engineer': 'Engenheiro backend Java ou Go'
 };
 
 /**
@@ -792,5 +818,8 @@ export const PT_PATTERNS: Array<[RegExp, string]> = [
   [/^level (\d+)$/, 'nível $1'],
   [/^(.+) Your notes are saved — you can still train with no support, or check$/, '$1 Suas anotações foram salvas — você ainda pode treinar sem apoio, ou confira as'],
   [/^Flow level — (.+)$/, 'Nível de flow — $1'],
-  [/^Flow from (\d+) to (\d+) over (\d+) practice days$/, 'Fluidez de $1 para $2 em $3 dias de treino']
+  [/^Flow from (\d+) to (\d+) over (\d+) practice days$/, 'Fluidez de $1 para $2 em $3 dias de treino'],
+  [/^Practice session — (\d+)\/100/, 'Sessão de treino — $1/100'],
+  [/^(\d+)% overall match$/, '$1% de compatibilidade geral'],
+  [/^(\d+\/\d+) · flow (\d+) · score (\d+) · level (\d) · (\d+)×$/, '$1 · fluidez $2 · nota $3 · nível $4 · $5×']
 ];

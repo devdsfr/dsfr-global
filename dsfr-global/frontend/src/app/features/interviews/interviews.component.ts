@@ -1,3 +1,4 @@
+import { I18nService } from '../../core/i18n/i18n.service';
 import { Component, OnDestroy, OnInit, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { forkJoin, of } from 'rxjs';
@@ -77,10 +78,36 @@ interface SpeechRecognitionLike extends EventTarget {
   imports: [RouterLink, ProgressCounterComponent, LevelPanelComponent],
   template: `
     <!-- Practice happens in English: this screen is never translated. -->
+    @if (i18n.lang() === 'pt') {
+      <p class="max-w-4xl mx-auto px-4 sm:px-8 pt-4 sm:pt-6 -mb-2 text-xs text-gray-400">
+        🇺🇸 This screen stays in English on purpose: it is your interview practice. The rest of the site follows the language you chose.
+      </p>
+    }
     <div class="p-4 sm:p-8 max-w-4xl mx-auto" data-i18n-skip>
       @switch (stage()) {
 
-        @case ('loading') { <div class="card animate-pulse h-40"></div> }
+        @case ('loading') {
+          <!-- Same shape as the screen that is coming, never an empty card. -->
+          <header class="mb-8">
+            <h1 class="text-2xl font-bold">DSFR Interview</h1>
+            <p class="text-gray-400 mt-1">Loading your resume, target jobs and level…</p>
+          </header>
+          <div class="space-y-6" aria-busy="true" aria-live="polite">
+            <div class="card space-y-3 animate-pulse">
+              <div class="h-3 w-28 rounded bg-surface-border"></div>
+              <div class="h-5 w-56 rounded bg-surface-border"></div>
+              <div class="grid grid-cols-2 gap-4 pt-2">
+                @for (i of [1, 2, 3, 4]; track i) { <div class="h-2 rounded bg-surface-border"></div> }
+              </div>
+            </div>
+            <div class="card space-y-4 animate-pulse">
+              <div class="h-3 w-24 rounded bg-surface-border"></div>
+              <div class="h-10 rounded-lg bg-surface-border"></div>
+              <div class="flex gap-2">@for (i of [1, 2, 3]; track i) { <div class="h-8 w-24 rounded-lg bg-surface-border"></div> }</div>
+              <div class="h-11 w-56 rounded-lg bg-surface-border"></div>
+            </div>
+          </div>
+        }
 
         @case ('setup') {
           <header class="mb-8">
@@ -664,6 +691,7 @@ interface SpeechRecognitionLike extends EventTarget {
   `
 })
 export class InterviewsComponent implements OnInit, OnDestroy {
+  readonly i18n = inject(I18nService);
   private readonly practice = inject(PracticeService);
   private readonly route = inject(ActivatedRoute);
 

@@ -101,14 +101,21 @@ type AnswerEvaluation struct {
 
 // Scores is the aggregated DSFR Score shown on the dashboard.
 type Scores struct {
-	OverallReadiness       int `json:"overall_readiness"`
-	Interview              int `json:"interview"`
-	Speaking               int `json:"speaking"`
-	TechnicalCommunication int `json:"technical_communication"`
-	Grammar                int `json:"grammar"`
-	AnswersPracticed       int `json:"answers_practiced"`
-	RealInterviews         int `json:"real_interviews"`
-	SessionsPracticed      int `json:"sessions_practiced"`
+	OverallReadiness int `json:"overall_readiness"`
+	Interview        int `json:"interview"`
+	Speaking         int `json:"speaking"`
+	// Speaking split by draft level (progression engine): read along a full or
+	// partial draft vs spontaneous (anchors or no draft).
+	SpeakingRead               int  `json:"speaking_read"`
+	SpeakingSpontaneous        int  `json:"speaking_spontaneous"`
+	SpeakingReadSamples        int  `json:"speaking_read_samples"`
+	SpeakingSpontaneousSamples int  `json:"speaking_spontaneous_samples"`
+	SpeakingMeasured           bool `json:"speaking_measured"`
+	TechnicalCommunication     int  `json:"technical_communication"`
+	Grammar                    int  `json:"grammar"`
+	AnswersPracticed           int  `json:"answers_practiced"`
+	RealInterviews             int  `json:"real_interviews"`
+	SessionsPracticed          int  `json:"sessions_practiced"`
 }
 
 // MatchRequirement is one requirement of a job posting and how the résumé

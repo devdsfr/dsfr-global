@@ -49,6 +49,11 @@ type LevelLockedError struct{ Msg string }
 
 func (e *LevelLockedError) Error() string { return e.Msg }
 
+// InvalidInputError: a value the user typed was rejected; shown as is.
+type InvalidInputError struct{ Msg string }
+
+func (e *InvalidInputError) Error() string { return e.Msg }
+
 // Progression returns every module, evaluated now.
 func (s *Service) Progression(ctx context.Context, userID uuid.UUID) ([]ModuleProgressView, error) {
 	out := make([]ModuleProgressView, 0, len(career.ProgressModules))

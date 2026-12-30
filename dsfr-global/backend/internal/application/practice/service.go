@@ -102,6 +102,13 @@ func (s *Service) LatestInterview(ctx context.Context, userID uuid.UUID) (*caree
 func (s *Service) SaveAISettings(ctx context.Context, userID uuid.UUID, in AISettingsInput) (*career.AISettings, error) {
 	set := &career.AISettings{UserID: userID, Provider: in.Provider,
 		APIKey: strings.TrimSpace(in.APIKey), Model: strings.TrimSpace(in.Model)}
+	if !ai.ValidModelName(set.Model) {
+		// Most often a number autofilled by the browser or a project ID pasted
+		// by mistake: refuse it instead of storing a model that can't work.
+		return nil, &InvalidInputError{Msg: fmt.Sprintf(tr(ctx,
+			"%q doesn't look like a model name (e.g. %s). Leave it empty to use the default.",
+			"%q não parece um nome de modelo (ex.: %s). Deixe em branco para usar o padrão."), set.Model, ai.DefaultModels[set.Provider])}
+	}
 	if err := s.repo.UpsertAISettings(ctx, set); err != nil {
 		return nil, err
 	}

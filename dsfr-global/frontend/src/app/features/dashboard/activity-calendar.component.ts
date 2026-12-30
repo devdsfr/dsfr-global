@@ -1,4 +1,5 @@
-import { Component, computed, input, signal } from '@angular/core';
+import { I18nService } from '../../core/i18n/i18n.service';
+import { Component, computed, input, signal, inject } from '@angular/core';
 
 import { PracticeSession } from '../../core/models/practice.model';
 
@@ -79,9 +80,15 @@ interface DayCell {
   `
 })
 export class ActivityCalendarComponent {
+  readonly i18n = inject(I18nService);
   readonly sessions = input<PracticeSession[]>([]);
 
-  readonly weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  /** Weekday initials in the site language, Sunday first. */
+  get weekdays(): string[] {
+    const sunday = new Date(2024, 0, 7);
+    return Array.from({ length: 7 }, (_, i) =>
+      new Date(sunday.getFullYear(), 0, 7 + i).toLocaleDateString(this.i18n.locale(), { weekday: 'short' }).replace('.', ''));
+  }
 
   /** Offset in months from the current month; 0 = today's month. */
   private readonly monthOffset = signal(0);
@@ -95,7 +102,7 @@ export class ActivityCalendarComponent {
   });
 
   readonly monthLabel = computed(() =>
-    this.viewDate().toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
+    this.i18n.formatDate(this.viewDate(), { month: 'long', year: 'numeric' })
   );
 
   /** Sessions bucketed by local calendar day, so timezone never shifts a day. */
@@ -141,7 +148,7 @@ export class ActivityCalendarComponent {
 
   tooltip(cell: DayCell): string {
     return cell.sessions
-      .map((s) => `${s.job_title || 'Practice session'} — ${s.score}/100`)
+      .map((s) => `${s.job_title || this.i18n.t('Practice session')} — ${s.score}/100`)
       .join('\n');
   }
 

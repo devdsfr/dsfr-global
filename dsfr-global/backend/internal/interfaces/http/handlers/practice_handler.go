@@ -436,6 +436,11 @@ func interviewJSON(i *career.Interview) gin.H {
 }
 
 func respondCareerError(c *gin.Context, err error) {
+	var invalid *practice.InvalidInputError
+	if errors.As(err, &invalid) {
+		c.JSON(http.StatusBadRequest, gin.H{"error": invalid.Msg})
+		return
+	}
 	switch {
 	case errors.Is(err, career.ErrNotFound):
 		c.JSON(http.StatusNotFound, gin.H{"error": "not found"})

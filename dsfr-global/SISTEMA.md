@@ -147,6 +147,18 @@ Quando tudo fica verde, o nível sobe sozinho e a tela comemora ("você já não
 
 **Histórico.** A tela Níveis de flow mostra os três módulos lado a lado com o gráfico dos últimos 90 dias (fluidez e nota por dia, pontos coloridos pelo nível). Na primeira subida da API após esta versão, os treinos anteriores entram no histórico (tentativas faladas e respostas de entrevista, estas como nível 1 e sem tempo).
 
+## Nota de Fala (Painel)
+
+A **Fala** vem das respostas faladas e cronometradas de qualquer módulo (as últimas 40 amostras do motor de progressão), não mais da fluidez estimada pelo texto — que dava ~99 para quem lia o teleprompter. Cada resposta vale 60% fluidez (travadas, ritmo, vícios) e 40% qualidade (a nota da resposta).
+
+- **Lida com rascunho** (níveis 1–2) e **Espontânea** (níveis 3–4) aparecem separadas, como medidas.
+- A nota geral credita a fala lida só em parte (rascunho completo 60%, parcial 75%) e dá peso dobrado à espontânea, então fica entre as duas e perto do que importa numa entrevista real.
+- Respostas digitadas ou sem tempo medido e perguntas surpresa não entram. Antes de qualquer resposta cronometrada, a nota é uma estimativa pelo texto (com o desconto de fala lida) e o Painel avisa.
+
+## Idioma das telas
+
+O site segue o idioma escolhido (PT/EN), inclusive datas, dias da semana e o título da aba. Ficam em inglês de propósito: a tela de **Entrevistas** (é o treino — um aviso em português explica isso no topo), o conteúdo de treino em inglês dos outros módulos e os nomes dos módulos (Source Job, Resume Match, Daily Practice, Resume Talk, Prep Pack, Debrief, GAP Analysis). Análises que a IA escreveu em inglês antes da troca de idioma (GAP, Debrief) mostram um aviso; no GAP, "Reanalisar em português" gera de novo no idioma atual.
+
 ## Progress Reports (a cada 10 entrevistas)
 
 Cada entrevista simulada concluída conta, inclusive replays. A tela de entrevistas mostra o contador ("3/10 — 7 interviews to your next progress report"). Na 10ª, 20ª etc., o resultado da sessão já traz o aviso com o link do relatório novo.

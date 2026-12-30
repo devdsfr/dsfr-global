@@ -85,6 +85,14 @@ export interface Scores {
   overall_readiness: number;
   interview: number;
   speaking: number;
+  /** Speech read along a full/partial draft (levels 1-2). */
+  speaking_read: number;
+  /** Spontaneous speech: anchors or no draft (levels 3-4). */
+  speaking_spontaneous: number;
+  speaking_read_samples: number;
+  speaking_spontaneous_samples: number;
+  /** False until an answer was spoken and timed: then it is a text estimate. */
+  speaking_measured: boolean;
   technical_communication: number;
   answers_practiced: number;
   real_interviews: number;

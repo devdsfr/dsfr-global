@@ -1,3 +1,4 @@
+import { I18nService } from '../../core/i18n/i18n.service';
 import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 
@@ -263,6 +264,7 @@ interface DimRow {
   `
 })
 export class ProgressReportComponent implements OnInit, OnDestroy {
+  readonly i18n = inject(I18nService);
   private readonly practice = inject(PracticeService);
   private readonly route = inject(ActivatedRoute);
 
@@ -352,7 +354,7 @@ export class ProgressReportComponent implements OnInit, OnDestroy {
   }
 
   formatDate(iso: string): string {
-    return new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+    return this.i18n.formatDate(iso);
   }
 
   speak(text: string): void {

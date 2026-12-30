@@ -33,6 +33,27 @@ import { ActivityCalendarComponent } from './activity-calendar.component';
             <div class="h-1.5 bg-surface-border rounded-full mt-3 overflow-hidden">
               <div class="h-full bg-brand rounded-full transition-all duration-700" [style.width.%]="card.value"></div>
             </div>
+            @if (card.label === 'Speaking' && scores(); as s) {
+              <dl class="mt-3 space-y-1 text-xs">
+                <div class="flex justify-between gap-2">
+                  <dt class="text-gray-400">Read with a draft</dt>
+                  <dd class="tabular-nums">{{ s.speaking_read_samples || !s.speaking_measured ? s.speaking_read : '—' }}</dd>
+                </div>
+                <div class="flex justify-between gap-2">
+                  <dt class="text-gray-400">Spontaneous</dt>
+                  <dd class="tabular-nums">{{ s.speaking_spontaneous_samples ? s.speaking_spontaneous : '—' }}</dd>
+                </div>
+              </dl>
+              <p class="text-xs text-gray-400 mt-2">
+                @if (!s.speaking_measured) {
+                  <span>Estimated from text. Speak with the microphone to measure pauses and flow.</span>
+                } @else if (!s.speaking_spontaneous_samples) {
+                  <span>Only read speech so far — it counts less.</span>&ngsp;<a routerLink="/flow" class="text-brand hover:text-brand-hover">Flow Levels</a>
+                } @else {
+                  <span>Weighted by draft level: speaking without a draft counts the most.</span>
+                }
+              </p>
+            }
           </div>
         }
       </section>

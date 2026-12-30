@@ -1,5 +1,5 @@
 import { DOCUMENT } from '@angular/common';
-import { Injectable, inject, signal } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
 
 import { PT_DICTIONARY, PT_PATTERNS } from './pt';
 
@@ -30,6 +30,10 @@ export class I18nService {
   private readonly doc = inject(DOCUMENT);
 
   readonly lang = signal<AppLang>(this.initialLang());
+  /** Locale for dates and numbers, following the site language. */
+  readonly locale = computed(() => (this.lang() === 'pt' ? 'pt-BR' : 'en-US'));
+  /** English title of the current page, before translation. */
+  private pageTitle = '';
 
   // Original English of every text node / attribute we changed, so switching
   // back to English restores it exactly.
@@ -87,6 +91,38 @@ export class I18nService {
     }
     this.doc.documentElement.lang = lang === 'pt' ? 'pt-BR' : 'en';
     this.applyAll();
+    this.applyTitle();
+  }
+
+  /** Sets the browser tab title ("Target Jobs · DSFR Global"), translated. */
+  setPageTitle(title: string): void {
+    this.pageTitle = title;
+    this.applyTitle();
+  }
+
+  /** A date in the site language (e.g. "29 de dez. de 2026" / "Dec 29, 2026"). */
+  formatDate(iso: string | Date | null | undefined, opts: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short', year: 'numeric' }): string {
+    if (!iso) return '';
+    const d = iso instanceof Date ? iso : new Date(iso);
+    return isNaN(d.getTime()) ? '' : d.toLocaleDateString(this.locale(), opts);
+  }
+
+  /**
+   * True when the site is in Portuguese but a text (written by the AI before
+   * the switch to Portuguese) is clearly English — so the screen can say so
+   * instead of looking half-translated.
+   */
+  isForeignText(text: string | null | undefined): boolean {
+    if (this.lang() !== 'pt' || !text) return false;
+    if (/[ãõçáéíóúâêà]/i.test(text) || /\b(você|não|para|com|uma|seu|sua|que)\b/i.test(text)) return false;
+    const hits = text.match(/\b(the|and|your|you|with|for|is|are|this|from|to|of|in|on)\b/gi);
+    return (hits?.length ?? 0) >= 3;
+  }
+
+  private applyTitle(): void {
+    if (!this.pageTitle) return;
+    // "Page · DSFR Global": translate each part, keep the brand.
+    this.doc.title = this.pageTitle.split(' · ').map((part) => this.t(part)).join(' · ');
   }
 
   /** Translates one English string (for code that builds text itself). */

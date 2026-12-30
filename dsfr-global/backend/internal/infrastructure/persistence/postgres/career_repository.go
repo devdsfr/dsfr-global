@@ -365,6 +365,12 @@ func (r *CareerRepository) ComputeScores(ctx context.Context, userID uuid.UUID) 
 			) d`, userID).Scan(&avgOnly, &countOnly); err != nil {
 			return nil, err
 		}
+		// Daily Practice / Resume Talk alone still measure speech.
+		sp, err := r.speakingScore(ctx, userID)
+		if err != nil {
+			return nil, err
+		}
+		setSpeaking(&s, sp)
 		if countOnly > 0 && avgOnly != nil {
 			v := int(*avgOnly + 0.5)
 			s.RealInterviews = countOnly
@@ -380,7 +386,14 @@ func (r *CareerRepository) ComputeScores(ctx context.Context, userID uuid.UUID) 
 		return int(*v + 0.5)
 	}
 	s.Interview = round(avgScore)
-	s.Speaking = round(avgFluency)
+	sp, err := r.speakingScore(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	if !sp.Measured {
+		sp = career.EstimateSpeakingFromText(round(avgFluency), s.Interview)
+	}
+	setSpeaking(&s, sp)
 	s.TechnicalCommunication = round(avgVocab)
 	s.Grammar = round(avgGrammar)
 	// Overall blends the three, weighted toward interview performance.
@@ -406,6 +419,32 @@ func (r *CareerRepository) ComputeScores(ctx context.Context, userID uuid.UUID) 
 		s.OverallReadiness = (s.OverallReadiness + real*2) / 3
 	}
 	return &s, nil
+}
+
+// speakingScore reads the latest timed answers of every spoken module.
+func (r *CareerRepository) speakingScore(ctx context.Context, userID uuid.UUID) (career.SpeakingScore, error) {
+	rows, err := r.pool.Query(ctx, `
+		SELECT level, kind, score, flow, duration_ms FROM flow_samples
+		WHERE user_id=$1 AND kind='main' AND duration_ms > 0
+		ORDER BY created_at DESC LIMIT 40`, userID)
+	if err != nil {
+		return career.SpeakingScore{}, err
+	}
+	defer rows.Close()
+	var list []career.FlowSample
+	for rows.Next() {
+		var f career.FlowSample
+		if err := rows.Scan(&f.Level, &f.Kind, &f.Score, &f.Flow, &f.DurationMs); err != nil {
+			return career.SpeakingScore{}, err
+		}
+		list = append(list, f)
+	}
+	return career.ScoreSpeaking(list), rows.Err()
+}
+
+func setSpeaking(s *career.Scores, sp career.SpeakingScore) {
+	s.Speaking, s.SpeakingRead, s.SpeakingSpontaneous = sp.Overall, sp.Read, sp.Spontaneous
+	s.SpeakingReadSamples, s.SpeakingSpontaneousSamples, s.SpeakingMeasured = sp.ReadSamples, sp.SpontaneousSamples, sp.Measured
 }
 
 func (r *CareerRepository) SavePrepPack(ctx context.Context, p *career.PrepPack) error {

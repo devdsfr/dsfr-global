@@ -14,6 +14,9 @@ interface ProviderOption {
   note: string;
 }
 
+/** Same rule as the server: model names start with a letter (gpt-4o-mini, gemini-…, openai/gpt-oss-120b). */
+const MODEL_NAME = /^[A-Za-z][A-Za-z0-9._/-]{1,79}$/;
+
 @Component({
   selector: 'app-ai-settings',
   standalone: true,
@@ -38,6 +41,11 @@ interface ProviderOption {
               <span class="text-gray-400"> · model {{ current()!.model }}</span>
             }
           </p>
+          @if (current()!.model && !validModel(current()!.model)) {
+            <p class="text-amber-400 text-xs mt-2" role="alert">
+              <span>The saved model doesn't look like a model name, so the default model is used instead. To fix it, paste your key again below, leave Model empty and save.</span>
+            </p>
+          }
 
           <div class="mt-4 flex flex-col sm:flex-row sm:items-center gap-3">
             <button type="button" class="shrink-0 rounded-lg border border-surface-border px-4 py-2 text-sm text-gray-200 hover:border-brand transition-colors disabled:opacity-50"
@@ -77,7 +85,7 @@ interface ProviderOption {
         </div>
       }
 
-      <form [formGroup]="form" (ngSubmit)="save()" class="card space-y-5">
+      <form [formGroup]="form" (ngSubmit)="save()" class="card space-y-5" autocomplete="off">
         <div>
           <label class="label">Provider</label>
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -97,8 +105,10 @@ interface ProviderOption {
 
         <div>
           <label class="label" for="api_key">API key</label>
-          <input id="api_key" type="password" class="input font-mono" formControlName="api_key"
-                 [placeholder]="selectedProvider().keyHint" autocomplete="off" />
+          <!-- new-password: browsers won't fill a saved site password in here. -->
+          <input id="api_key" name="ai-api-key" type="password" class="input font-mono" formControlName="api_key"
+                 [placeholder]="selectedProvider().keyHint" autocomplete="new-password" spellcheck="false"
+                 data-lpignore="true" data-1p-ignore />
           <p class="text-xs text-gray-400 mt-1.5">
             Create one at
             <a [href]="selectedProvider().consoleUrl" target="_blank" rel="noopener"
@@ -113,8 +123,19 @@ interface ProviderOption {
 
         <div>
           <label class="label" for="model">Model <span class="text-gray-400">(optional)</span></label>
-          <input id="model" type="text" class="input" formControlName="model"
-                 [placeholder]="'default: ' + selectedProvider().defaultModel" />
+          <!-- Not a username: keep the browser's autofill out of this field. -->
+          <input id="model" name="ai-model-name" type="text" class="input font-mono" formControlName="model"
+                 [placeholder]="'default: ' + selectedProvider().defaultModel"
+                 autocomplete="off" autocapitalize="off" spellcheck="false" data-lpignore="true" data-1p-ignore
+                 [attr.aria-invalid]="modelInvalid()" aria-describedby="model-help" />
+          @if (modelInvalid()) {
+            <p id="model-help" class="text-amber-400 text-xs mt-1.5" role="alert">
+              <span>This doesn't look like a model name — model names start with a letter (e.g.</span>&ngsp;<code>{{ selectedProvider().defaultModel }}</code><span>). Clear it to use the default.</span>
+              &ngsp;<button type="button" class="underline" (click)="form.controls.model.setValue('')">Clear</button>
+            </p>
+          } @else {
+            <p id="model-help" class="text-xs text-gray-400 mt-1.5">Leave it empty to use the recommended model.</p>
+          }
         </div>
 
         @if (error()) {
@@ -161,8 +182,18 @@ export class AiSettingsComponent implements OnInit {
   readonly form = this.fb.nonNullable.group({
     provider: ['groq', [Validators.required]],
     api_key: ['', [Validators.required, Validators.minLength(20)]],
-    model: ['']
+    model: ['', [Validators.pattern(MODEL_NAME), Validators.maxLength(80)]]
   });
+
+  validModel(m: string): boolean {
+    return MODEL_NAME.test(m);
+  }
+
+  /** A value is there but it can't be a model name (e.g. a stray number). */
+  modelInvalid(): boolean {
+    const c = this.form.controls.model;
+    return !!c.value && c.invalid;
+  }
 
   /** Display name without the "(free)" suffix, e.g. "DeepSeek", "Groq". */
   providerLabel(id: string): string {

@@ -1,3 +1,4 @@
+import { I18nService } from '../../core/i18n/i18n.service';
 import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { of } from 'rxjs';
@@ -26,11 +27,17 @@ import { PracticeService } from '../../core/services/practice.service';
         <div class="card text-center py-14">
           <p class="text-4xl mb-3" aria-hidden="true">🎯</p>
           <p class="font-semibold mb-1">Add a target job first</p>
-          <p class="text-gray-400 text-sm mb-6">The analysis compares your resume with one specific job.</p>
-          <a routerLink="/job" class="btn-primary inline-block">Add a target job</a>
+          <p class="text-gray-400 text-sm mb-6">The analysis compares your resume with one of your target jobs. Add one by hand, or find openings in Source Job and import them.</p>
+          <div class="flex flex-wrap justify-center gap-3">
+            <a routerLink="/job" class="btn-primary inline-block">Add a target job</a>
+            <a routerLink="/source-job" class="btn-secondary inline-block">Find jobs in Source Job</a>
+          </div>
         </div>
       } @else {
         <div class="card mb-6">
+          <p class="text-xs text-gray-400 mb-3">
+            <span>Source: your target jobs —</span>&ngsp;<strong class="text-gray-200">{{ jobs().length }}</strong>&ngsp;<span>{{ jobs().length === 1 ? 'job' : 'jobs' }}</span><span>, added by hand or imported from Source Job.</span>&ngsp;<span>Each analysis compares your resume with one of them.</span>&ngsp;<a routerLink="/job" class="text-brand hover:text-brand-hover">Add a target job</a>&ngsp;<span aria-hidden="true">·</span>&ngsp;<a routerLink="/source-job" class="text-brand hover:text-brand-hover">Find jobs in Source Job</a>
+          </p>
           <label class="label" for="gapJob">Analyze for</label>
           <div class="flex flex-col sm:flex-row gap-3">
             <select id="gapJob" class="input flex-1" [value]="selectedJobId()"
@@ -113,6 +120,11 @@ import { PracticeService } from '../../core/services/practice.service';
                 </div>
               </div>
             </div>
+            @if (i18n.isForeignText(r.content.summary)) {
+              <p class="text-xs text-amber-300/90 mt-6 pt-5 border-t border-surface-border">
+                <span>This analysis was written in English, before the site was in Portuguese.</span>&ngsp;<button type="button" class="underline" (click)="generate()" [disabled]="generating()">Re-analyze in Portuguese</button>
+              </p>
+            }
             @if (r.content.summary) {
               <p class="text-sm text-gray-300 leading-relaxed mt-6 pt-5 border-t border-surface-border">{{ r.content.summary }}</p>
             }
@@ -247,6 +259,7 @@ import { PracticeService } from '../../core/services/practice.service';
   `
 })
 export class GapAnalysisComponent implements OnInit, OnDestroy {
+  readonly i18n = inject(I18nService);
   private readonly practice = inject(PracticeService);
 
   readonly jobs = signal<Job[]>([]);
@@ -341,7 +354,7 @@ export class GapAnalysisComponent implements OnInit, OnDestroy {
   }
 
   formatDate(iso: string): string {
-    return new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+    return this.i18n.formatDate(iso);
   }
 
   speak(text: string): void {

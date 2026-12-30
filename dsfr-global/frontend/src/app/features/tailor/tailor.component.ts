@@ -1,4 +1,5 @@
-import { DatePipe, DecimalPipe } from '@angular/common';
+import { I18nService } from '../../core/i18n/i18n.service';
+import { DecimalPipe } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -26,7 +27,7 @@ const DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingm
 @Component({
   selector: 'app-tailor',
   standalone: true,
-  imports: [DatePipe, DecimalPipe, FormsModule, RouterLink],
+  imports: [DecimalPipe, FormsModule, RouterLink],
   template: `
     <div class="p-4 sm:p-8 max-w-5xl mx-auto">
       <header class="mb-8">
@@ -352,7 +353,7 @@ const DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingm
               <li class="py-3 flex flex-wrap items-center justify-between gap-3">
                 <div class="min-w-0">
                   <p class="text-sm text-gray-200 truncate">{{ h.job_title || 'Untitled job' }}</p>
-                  <p class="text-xs text-gray-400">{{ h.created_at | date: 'mediumDate' }}</p>
+                  <p class="text-xs text-gray-400">{{ i18n.formatDate(h.created_at) }}</p>
                 </div>
                 <div class="flex items-center gap-3">
                   <span class="text-sm">
@@ -371,6 +372,7 @@ const DOCX_MIME = 'application/vnd.openxmlformats-officedocument.wordprocessingm
   `
 })
 export class TailorComponent implements OnInit {
+  readonly i18n = inject(I18nService);
   private readonly practice = inject(PracticeService);
   private readonly route = inject(ActivatedRoute);
 

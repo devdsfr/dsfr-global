@@ -1,3 +1,4 @@
+import { I18nService } from '../../core/i18n/i18n.service';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
@@ -79,6 +80,7 @@ import { ProgressCounterComponent } from './progress-counter.component';
   `
 })
 export class ProgressComponent implements OnInit {
+  readonly i18n = inject(I18nService);
   private readonly practice = inject(PracticeService);
 
   readonly overview = signal<ProgressOverview | null>(null);
@@ -105,6 +107,6 @@ export class ProgressComponent implements OnInit {
   }
 
   formatDate(iso: string): string {
-    return new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+    return this.i18n.formatDate(iso, { day: 'numeric', month: 'short' });
   }
 }

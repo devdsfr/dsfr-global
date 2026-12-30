@@ -28,6 +28,12 @@ var DefaultModels = map[string]string{
 // for namespaced models such as Groq's "openai/gpt-oss-120b".
 var validModel = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9._/-]{1,79}$`)
 
+// ValidModelName reports whether a model name looks real; empty means "use
+// the provider default" and is valid too.
+func ValidModelName(model string) bool {
+	return model == "" || validModel.MatchString(model)
+}
+
 // SanitizeModel returns the model if it looks like a real model name,
 // otherwise the provider's default.
 func SanitizeModel(provider, model string) string {

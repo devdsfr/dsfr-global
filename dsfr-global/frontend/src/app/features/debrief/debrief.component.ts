@@ -1,4 +1,4 @@
-import { DatePipe } from '@angular/common';
+import { I18nService } from '../../core/i18n/i18n.service';
 import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -23,7 +23,7 @@ interface SpeechRecognitionLike extends EventTarget {
 @Component({
   selector: 'app-debrief',
   standalone: true,
-  imports: [DatePipe, FormsModule, RouterLink],
+  imports: [FormsModule, RouterLink],
   template: `
     <div class="p-4 sm:p-8 max-w-4xl mx-auto">
       <header class="mb-8">
@@ -100,9 +100,12 @@ interface SpeechRecognitionLike extends EventTarget {
               <span class="text-3xl font-bold">{{ d.score }}</span>
               <span class="text-gray-400">/100</span>
             </div>
-            <span class="text-xs text-gray-400">{{ d.created_at | date:'medium' }}</span>
+            <span class="text-xs text-gray-400">{{ i18n.formatDate(d.created_at, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) }}</span>
           </div>
 
+          @if (i18n.isForeignText(d.analysis.summary)) {
+            <p class="text-xs text-amber-300/90 mb-3">This analysis was written in English, before the site was in Portuguese. New analyses come in the language you chose.</p>
+          }
           @if (d.analysis.summary) {
             <p class="text-sm text-gray-300 mb-5">{{ d.analysis.summary }}</p>
           }
@@ -182,6 +185,7 @@ interface SpeechRecognitionLike extends EventTarget {
   `
 })
 export class DebriefComponent implements OnInit, OnDestroy {
+  readonly i18n = inject(I18nService);
   private readonly practice = inject(PracticeService);
 
   readonly jobs = signal<Job[]>([]);

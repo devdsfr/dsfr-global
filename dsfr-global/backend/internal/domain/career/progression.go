@@ -192,3 +192,76 @@ func avgFlow(s []FlowSample) int {
 	}
 	return sum / len(s)
 }
+
+// SpeakingScore separates speech read along a draft from spontaneous speech.
+// Reading a model answer aloud is easy to do perfectly, so it can never stand
+// for how someone speaks in a real interview.
+type SpeakingScore struct {
+	Overall            int  // what the dashboard shows as "Speaking"
+	Read               int  // levels 1-2: with a full or partial draft
+	Spontaneous        int  // levels 3-4: anchors or nothing
+	ReadSamples        int  // timed answers behind Read
+	SpontaneousSamples int  // timed answers behind Spontaneous
+	Measured           bool // false: no timed answer yet, estimated from text
+}
+
+// SpeakingLevelWeight: how much of an answer counts as real speech at each
+// draft level. Reading along a draft is discounted; with anchors or nothing on
+// screen the speech is the user's own and counts in full.
+var SpeakingLevelWeight = map[int]float64{LevelFullDraft: 0.6, LevelPartialDraft: 0.75, LevelAnchors: 1.0, LevelNoDraft: 1.0}
+
+// spontaneousImportance: spontaneous answers weigh double in the overall
+// Speaking score, so it sits between read and spontaneous speech, closer to
+// the latter — the one that matters in a real interview.
+const spontaneousImportance = 2.0
+
+// ScoreSpeaking turns timed answers (any module) into the Speaking score.
+// Each answer is 60% flow (freezes, pace, fillers) and 40% quality (the
+// answer's score). Read and Spontaneous show those values as measured; the
+// overall credits read answers only partly (by draft level) and gives
+// spontaneous ones double importance.
+func ScoreSpeaking(samples []FlowSample) SpeakingScore {
+	var out SpeakingScore
+	var readSum, spontSum, credited, importance float64
+	for _, s := range samples {
+		if s.DurationMs <= 0 || s.Kind == "follow_up" {
+			continue
+		}
+		w, ok := SpeakingLevelWeight[s.Level]
+		if !ok {
+			w = SpeakingLevelWeight[LevelFullDraft]
+		}
+		raw := 0.6*float64(s.Flow) + 0.4*float64(s.Score)
+		imp := 1.0
+		if s.Level >= LevelAnchors {
+			spontSum += raw
+			out.SpontaneousSamples++
+			imp = spontaneousImportance
+		} else {
+			readSum += raw
+			out.ReadSamples++
+		}
+		credited += raw * w * imp
+		importance += imp
+	}
+	if importance == 0 {
+		return out
+	}
+	out.Measured = true
+	if out.ReadSamples > 0 {
+		out.Read = int(math.Round(readSum / float64(out.ReadSamples)))
+	}
+	if out.SpontaneousSamples > 0 {
+		out.Spontaneous = int(math.Round(spontSum / float64(out.SpontaneousSamples)))
+	}
+	out.Overall = int(math.Round(credited / importance))
+	return out
+}
+
+// EstimateSpeakingFromText is the fallback before any answer was timed: the
+// text-only fluency of interview answers (read from the teleprompter) blended
+// with their score and weighted as read speech.
+func EstimateSpeakingFromText(textFluency, score int) SpeakingScore {
+	read := int(math.Round(0.6*float64(textFluency) + 0.4*float64(score)))
+	return SpeakingScore{Read: read, Overall: int(math.Round(float64(read) * SpeakingLevelWeight[LevelFullDraft]))}
+}

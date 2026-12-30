@@ -1,3 +1,4 @@
+import { I18nService } from '../../core/i18n/i18n.service';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -117,7 +118,9 @@ const FILTERS_KEY = 'dsfr.sourceJob.filters';
           <p class="text-gray-400">
             {{ r.source === 'jsearch' ? 'Using Google for Jobs (JSearch)' : 'Using the free source (Himalayas)' }}
           </p>
-          <p class="text-gray-400">{{ jobs().length }} {{ jobs().length === 1 ? 'opening' : 'openings' }}</p>
+          @if (jobs().length) {
+            <p class="text-gray-400">{{ jobs().length }} {{ jobs().length === 1 ? 'opening' : 'openings' }}</p>
+          }
         </div>
         @if (r.note === 'free_source_remote_only') {
           <p class="text-xs text-amber-300/90 mb-4">
@@ -228,6 +231,7 @@ const FILTERS_KEY = 'dsfr.sourceJob.filters';
   `
 })
 export class SourceJobComponent implements OnInit {
+  readonly i18n = inject(I18nService);
   private readonly practice = inject(PracticeService);
 
   readonly countries = [
@@ -371,7 +375,7 @@ export class SourceJobComponent implements OnInit {
   }
 
   formatDate(iso: string): string {
-    return new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+    return this.i18n.formatDate(iso, { day: 'numeric', month: 'short' });
   }
 
   private savedFilters(): JobSearchFilters {
