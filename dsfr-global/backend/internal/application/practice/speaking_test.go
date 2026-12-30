@@ -67,32 +67,6 @@ func TestScoreSpeechFollowUpAndPitch(t *testing.T) {
 	}
 }
 
-func TestProgressAndSuggestion(t *testing.T) {
-	it := &career.SpeechItem{Level: 1}
-	if u, _ := progress(it, 1, 70); u || it.Level != 1 {
-		t.Fatal("70 does not unlock")
-	}
-	if u, _ := progress(it, 1, 80); !u || it.Level != 2 {
-		t.Fatal("80 at script unlocks keywords")
-	}
-	if u, _ := progress(it, 1, 90); u || it.Level != 2 {
-		t.Fatal("passing an already-passed level changes nothing")
-	}
-	if _, m := progress(it, 3, 85); !m || it.Level != career.LevelMastered {
-		t.Fatal("85 with no support masters the item")
-	}
-	att := func(s, score int) career.SpeechAttempt { return career.SpeechAttempt{Support: s, Score: score} }
-	if suggestSupport(nil) != 1 {
-		t.Error("start with the script")
-	}
-	if suggestSupport([]career.SpeechAttempt{att(1, 80), att(1, 78), att(1, 90)}) != 2 {
-		t.Error("3 good script attempts → keywords")
-	}
-	if suggestSupport([]career.SpeechAttempt{att(1, 80), att(1, 60), att(1, 70)}) != 1 {
-		t.Error("average below 75 stays")
-	}
-}
-
 func TestBuildSpeechStats(t *testing.T) {
 	loc := time.UTC
 	today := time.Date(2026, 12, 29, 0, 0, 0, 0, loc)
@@ -198,8 +172,9 @@ func TestSpeakingIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !out.Unlocked || out.Item.Level != 2 || out.Item.Attempts != 1 || out.Attempt.XP == 0 {
-		t.Fatalf("first good attempt should unlock keywords: %+v", out)
+	if out.Item.Attempts != 1 || out.Attempt.XP == 0 || out.Progress == nil || out.Progress.Module != "daily" ||
+		out.Progress.Level != 1 || out.Progress.SamplesAtLevel != 1 || out.Progress.Event != nil {
+		t.Fatalf("one good attempt counts toward level 1 but does not unlock it yet: %+v %+v", out, out.Progress)
 	}
 	if _, err := svc.RecordAttempt(ctx, userID, itID, AttemptInput{Support: 3, Kind: "follow_up", Prompt: "When will it be done?",
 		Transcript: "I think it will be done by Friday if I get access to staging tomorrow.", DurationMs: 6000}); err != nil {

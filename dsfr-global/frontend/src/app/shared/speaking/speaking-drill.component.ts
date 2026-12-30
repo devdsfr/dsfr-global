@@ -1,8 +1,10 @@
 import { Component, OnDestroy, computed, effect, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 
-import { AttemptResult, SpeechAttempt, SpeechItem, SupportLevel } from '../../core/models/speaking.model';
+import { ModuleProgress, ScaffoldLevel } from '../../core/models/progression.model';
+import { AttemptResult, SpeechAttempt, SpeechItem } from '../../core/models/speaking.model';
 import { SpeakingService } from '../../core/services/speaking.service';
+import { LEVELS, buildScaffold } from '../progression/scaffold';
 
 /** A silence this long between recognition results counts as a freeze. */
 const LONG_PAUSE_MS = 2500;
@@ -19,49 +21,57 @@ const LONG_PAUSE_MS = 2500;
   template: `
     @let it = item();
     <div class="space-y-4">
-      <!-- Level progression -->
+      <!-- Scaffolding level (shared progression engine) -->
       <div class="flex flex-wrap items-center justify-between gap-3">
-        <div class="flex flex-wrap gap-2" role="radiogroup" aria-label="Support level">
+        <div class="flex flex-wrap gap-2" role="radiogroup" aria-label="Draft level">
           @for (lvl of levels; track lvl.value) {
             <button type="button" role="radio" [attr.aria-checked]="support() === lvl.value"
                     class="text-xs px-3 py-1.5 rounded-full border transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                     [class]="support() === lvl.value ? 'border-brand bg-brand/15 text-brand' : 'border-surface-border text-gray-300 hover:border-brand'"
                     [disabled]="lvl.value > unlockedLevel() || recording()"
-                    [title]="lvl.value > unlockedLevel() ? lockedHint : ''"
+                    [title]="lvl.value > unlockedLevel() ? lockedHint : lvl.hint"
                     (click)="support.set(lvl.value)">
-              @if (lvl.value > unlockedLevel()) { <span aria-hidden="true">🔒 </span> }<span>{{ lvl.label }}</span>
+              @if (lvl.value > unlockedLevel()) { <span aria-hidden="true">🔒 </span> }<span aria-hidden="true">{{ lvl.icon }}</span>&ngsp;<span>{{ lvl.label }}</span>
             </button>
           }
         </div>
-        <div class="flex items-center gap-2 text-xs text-gray-400">
-          <span class="text-amber-300 tracking-widest" [attr.aria-label]="'level ' + it.level">{{ stars() }}</span>
-          @if (it.level >= 4) { <span class="text-emerald-300">Mastered</span> }
-          @if (it.attempts) {
-            <span>·</span><span>Best</span><span>{{ it.best_score }}</span><span>·</span><span>{{ it.attempts }}</span><span>attempts</span>
-          }
-        </div>
+        @if (it.attempts) {
+          <div class="flex items-center gap-2 text-xs text-gray-400">
+            <span>Best</span><span>{{ it.best_score }}</span><span>·</span><span>{{ it.attempts }}</span><span>attempts</span>
+          </div>
+        }
       </div>
+      @if (support() < (progress()?.level ?? 1)) {
+        <p class="text-xs text-amber-300">Training below your level — fine for warming up, but only answers at your level count to move up.</p>
+      }
 
       <!-- What to say -->
       <div class="rounded-xl border border-surface-border bg-surface/60 p-4">
         <p class="text-xs uppercase tracking-wide text-gray-400 mb-1">Question</p>
         <p class="text-sm text-gray-200" data-i18n-skip>{{ it.prompt }}</p>
-        @if (support() === 1) {
-          @if (it.script) {
-            <p class="text-xs uppercase tracking-wide text-gray-400 mt-3 mb-1">Read it aloud, then try to look away</p>
-            <p class="text-sm leading-relaxed text-gray-100 whitespace-pre-line" data-i18n-skip>{{ it.script }}</p>
-          } @else {
-            <p class="text-sm text-amber-300 mt-3">There is no English version yet. Prepare it first, or train with no support.</p>
-          }
-        } @else if (support() === 2) {
-          <p class="text-xs uppercase tracking-wide text-gray-400 mt-3 mb-1">Keywords only</p>
-          <ul class="flex flex-wrap gap-2" data-i18n-skip>
-            @for (p of it.points; track p) { <li class="text-xs px-2 py-1 rounded bg-brand/10 text-brand">{{ p }}</li> }
-          </ul>
+        @if (!it.script && support() < 4) {
+          <p class="text-sm text-amber-300 mt-3">There is no English version yet. Prepare it first, or train with no draft.</p>
         } @else {
-          <p class="text-sm text-gray-400 mt-3">No support: speak from memory. The model appears after you speak.</p>
-          @if (it.notes_pt && it.module === 'daily') {
-            <p class="text-xs text-gray-400 mt-2 whitespace-pre-line">{{ it.notes_pt }}</p>
+          @switch (support()) {
+            @case (1) {
+              <p class="text-xs uppercase tracking-wide text-gray-400 mt-3 mb-1">Full draft — read it aloud, then try to look away</p>
+              <p class="text-sm leading-relaxed text-gray-100 whitespace-pre-line" data-i18n-skip>{{ it.script }}</p>
+            }
+            @case (2) {
+              <p class="text-xs uppercase tracking-wide text-gray-400 mt-3 mb-1">Partial draft — complete each sentence</p>
+              <ol class="space-y-1 text-sm text-gray-100" data-i18n-skip>
+                @for (line of scaffold().partial; track $index) { <li>{{ line }}</li> }
+              </ol>
+            }
+            @case (3) {
+              <p class="text-xs uppercase tracking-wide text-gray-400 mt-3 mb-1">Anchors only</p>
+              <ul class="flex flex-wrap gap-2" data-i18n-skip>
+                @for (a of scaffold().anchors; track $index) { <li class="text-xs px-2 py-1 rounded bg-brand/10 text-brand">{{ a }}</li> }
+              </ul>
+            }
+            @default {
+              <p class="text-sm text-gray-400 mt-3">No draft: speak directly, like in the real situation. The model appears after you speak.</p>
+            }
           }
         }
         @if (it.phrases.length && support() < 3) {
@@ -116,8 +126,6 @@ const LONG_PAUSE_MS = 2500;
       <!-- Result -->
       @if (result(); as r) {
         <div class="rounded-xl border border-brand/40 bg-brand/5 p-4 space-y-3" aria-live="polite">
-          @if (r.unlocked) { <p class="text-sm text-emerald-300">🔓 Next support level unlocked — try with less help.</p> }
-          @if (r.mastered) { <p class="text-sm text-emerald-300">🏆 Mastered: you said it with no support.</p> }
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
             <div class="rounded-lg bg-surface p-2"><p class="text-2xl font-bold">{{ r.attempt.score }}</p><p class="text-xs text-gray-400">Score</p></div>
             <div class="rounded-lg bg-surface p-2"><p class="text-2xl font-bold">{{ r.attempt.flow }}</p><p class="text-xs text-gray-400">Flow</p></div>
@@ -140,7 +148,7 @@ const LONG_PAUSE_MS = 2500;
             <ul class="list-disc pl-5 text-sm text-gray-200 space-y-1" data-i18n-skip>@for (t of r.attempt.tips; track t) { <li>{{ t }}</li> }</ul>
           }
           @if (it.script) {
-            <details [open]="support() === 3">
+            <details [open]="support() >= 3">
               <summary class="text-sm text-gray-300 cursor-pointer">Model answer</summary>
               <p class="text-sm leading-relaxed text-gray-100 whitespace-pre-line mt-2" data-i18n-skip>{{ it.script }}</p>
               <button type="button" class="text-xs text-gray-400 hover:text-gray-200 mt-1" (click)="speak(it.script)">🔊 Listen</button>
@@ -215,21 +223,17 @@ export class SpeakingDrillComponent implements OnDestroy {
   private readonly speaking = inject(SpeakingService);
 
   readonly item = input.required<SpeechItem>();
-  /** Level the module recommends for today (e.g. after 3 good runs). */
-  readonly suggestedSupport = input<SupportLevel>(1);
+  /** The module's level in the shared progression engine. */
+  readonly progress = input<ModuleProgress | null>(null);
   readonly itemChange = output<SpeechItem>();
-  /** Fired after every scored attempt so the page can refresh its stats. */
-  readonly practiced = output<void>();
+  /** Fired after every scored attempt; the result carries the module's new level. */
+  readonly practiced = output<AttemptResult>();
 
-  readonly levels: { value: SupportLevel; label: string }[] = [
-    { value: 1, label: '📜 Full script' },
-    { value: 2, label: '🔑 Keywords' },
-    { value: 3, label: '🎯 No support' }
-  ];
-  readonly lockedHint = 'Score 75+ on the previous level to unlock';
+  readonly levels = LEVELS;
+  readonly lockedHint = 'Locked — reach the goals of your current level first';
   readonly micSupported = !!((window as any).SpeechRecognition ?? (window as any).webkitSpeechRecognition);
 
-  readonly support = signal<SupportLevel>(1);
+  readonly support = signal<ScaffoldLevel>(1);
   readonly recording = signal(false);
   readonly saving = signal(false);
   readonly correcting = signal(false);
@@ -242,8 +246,8 @@ export class SpeakingDrillComponent implements OnDestroy {
   readonly history = signal<SpeechAttempt[]>([]);
   transcript = '';
 
-  readonly unlockedLevel = computed(() => Math.min(Math.max(this.item().level, 1), 3) as SupportLevel);
-  readonly stars = computed(() => '★'.repeat(Math.min(this.item().level, 4)) + '☆'.repeat(Math.max(0, 4 - this.item().level)));
+  readonly unlockedLevel = computed(() => this.progress()?.unlocked ?? 1);
+  readonly scaffold = computed(() => buildScaffold(this.item().script, this.item().points, this.support()));
   readonly clock = computed(() => {
     const s = Math.floor(this.elapsed() / 1000);
     return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
@@ -256,6 +260,7 @@ export class SpeakingDrillComponent implements OnDestroy {
   private longestPause = 0;
   private typingStartedAt = 0;
   private loadedFor = '';
+  private appliedLevel = 0;
 
   constructor() {
     // New item → reset the drill and start at the suggested, unlocked level.
@@ -265,8 +270,15 @@ export class SpeakingDrillComponent implements OnDestroy {
       this.loadedFor = it.id;
       this.reset();
       this.result.set(null);
-      this.support.set(Math.min(this.suggestedSupport(), this.unlockedLevel()) as SupportLevel);
+      this.support.set((this.progress()?.level ?? 1) as ScaffoldLevel);
       this.loadHistory();
+    }, { allowSignalWrites: true });
+    // The module level changed (promotion or a manual step back): follow it.
+    effect(() => {
+      const level = this.progress()?.level ?? 1;
+      if (level === this.appliedLevel) return;
+      this.appliedLevel = level;
+      if (!this.recording()) this.support.set(level as ScaffoldLevel);
     }, { allowSignalWrites: true });
   }
 
@@ -355,8 +367,11 @@ export class SpeakingDrillComponent implements OnDestroy {
           this.itemChange.emit(r.item);
         }
         this.history.update((h) => [r.attempt, ...h].slice(0, 20));
-        this.practiced.emit();
+        this.practiced.emit(r);
         this.clearRecording();
+        // High levels: the tech lead asks something unexpected right away, so
+        // the answer can't be a memorised script.
+        if (!followUp && this.support() >= 3 && this.item().follow_ups.length) this.askFollowUp();
       },
       error: (e) => {
         this.saving.set(false);
@@ -415,7 +430,7 @@ export class SpeakingDrillComponent implements OnDestroy {
   }
 
   levelIcon(s: number): string {
-    return s === 1 ? '📜' : s === 2 ? '🔑' : '🎯';
+    return LEVELS[s - 1]?.icon ?? '';
   }
 
   ngOnDestroy(): void {

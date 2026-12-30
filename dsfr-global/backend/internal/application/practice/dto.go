@@ -91,6 +91,32 @@ type AISettingsOutput struct {
 type SessionAnswerInput struct {
 	TurnIndex  int    `json:"turn_index"`
 	Transcript string `json:"transcript"`
+	// Timing measured by the browser while the answer was spoken (0 = typed).
+	DurationMs     int `json:"duration_ms" binding:"min=0,max=900000"`
+	LongPauses     int `json:"long_pauses" binding:"min=0,max=500"`
+	LongestPauseMs int `json:"longest_pause_ms" binding:"min=0,max=900000"`
+}
+
+// FollowUpAnswerInput is the answer to an unpredictable follow-up question
+// asked after a turn at the higher levels.
+type FollowUpAnswerInput struct {
+	TurnIndex      int    `json:"turn_index"`
+	Question       string `json:"question" binding:"required,max=400"`
+	Transcript     string `json:"transcript" binding:"max=8000"`
+	DurationMs     int    `json:"duration_ms" binding:"min=0,max=900000"`
+	LongPauses     int    `json:"long_pauses" binding:"min=0,max=500"`
+	LongestPauseMs int    `json:"longest_pause_ms" binding:"min=0,max=900000"`
+}
+
+// FollowUpScore grades a follow-up answer: no model answer, so flow and grammar.
+type FollowUpScore struct {
+	TurnIndex  int      `json:"turn_index"`
+	Question   string   `json:"question"`
+	Transcript string   `json:"transcript"`
+	Score      int      `json:"score"`
+	Flow       int      `json:"flow"`
+	Grammar    int      `json:"grammar"`
+	Tips       []string `json:"tips"`
 }
 
 // ScoreSessionInput scores a whole practice session in one request, so the
@@ -98,6 +124,9 @@ type SessionAnswerInput struct {
 type ScoreSessionInput struct {
 	InterviewID string               `json:"interview_id" binding:"required,uuid"`
 	Answers     []SessionAnswerInput `json:"answers" binding:"required,min=1,dive"`
+	// Level is the scaffolding level the session was spoken at (1-4).
+	Level     int                   `json:"level" binding:"omitempty,min=1,max=4"`
+	FollowUps []FollowUpAnswerInput `json:"follow_ups" binding:"max=30,dive"`
 }
 
 // SessionAnswerScore is the grade for one answer inside the session report.
@@ -110,6 +139,8 @@ type SessionAnswerScore struct {
 	Grammar    int      `json:"grammar"`
 	Vocabulary int      `json:"vocabulary"`
 	Content    int      `json:"content"`
+	Flow       int      `json:"flow"` // pauses, pace and fillers (0 when not timed)
+	LongPauses int      `json:"long_pauses"`
 	Topic      string   `json:"topic"`
 	Covered    []string `json:"covered"`
 	Missed     []string `json:"missed"`
@@ -125,8 +156,12 @@ type SessionScoreOutput struct {
 	Content    int                  `json:"content"`
 	Answered   int                  `json:"answered"`
 	Answers    []SessionAnswerScore `json:"answers"`
+	Flow       int                  `json:"flow"`
+	FollowUps  []FollowUpScore      `json:"follow_ups"`
 	// Progress is the 10-interview report counter after this session.
 	Progress *ProgressCounter `json:"progress,omitempty"`
+	// Progression is the Interview module's level after this session.
+	Progression *ModuleProgressView `json:"progression,omitempty"`
 }
 
 // SessionOutput is one row of the practice activity calendar.

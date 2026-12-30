@@ -288,6 +288,51 @@ CREATE TABLE IF NOT EXISTS speech_attempts (
 CREATE INDEX IF NOT EXISTS idx_speech_attempts_item ON speech_attempts (item_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_speech_attempts_user ON speech_attempts (user_id, created_at DESC);
 
+-- Progression engine: every spoken answer in any module (daily, interview,
+-- resume) becomes a flow sample; module_progress holds each module's level.
+CREATE TABLE IF NOT EXISTS flow_samples (
+    id          UUID PRIMARY KEY,
+    user_id     UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    module      VARCHAR(12) NOT NULL CHECK (module IN ('daily','interview','resume')),
+    level       INT NOT NULL CHECK (level BETWEEN 1 AND 4),
+    kind        VARCHAR(10) NOT NULL DEFAULT 'main',
+    session_key VARCHAR(64) NOT NULL DEFAULT '',
+    score       INT NOT NULL DEFAULT 0,
+    flow        INT NOT NULL DEFAULT 0,
+    duration_ms INT NOT NULL DEFAULT 0,
+    long_pauses INT NOT NULL DEFAULT 0,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_flow_samples_level ON flow_samples (user_id, module, level, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS module_progress (
+    user_id     UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    module      VARCHAR(12) NOT NULL,
+    level       INT NOT NULL DEFAULT 1 CHECK (level BETWEEN 1 AND 4),
+    unlocked    INT NOT NULL DEFAULT 1 CHECK (unlocked BETWEEN 1 AND 4),
+    level_since TIMESTAMPTZ NOT NULL DEFAULT 'epoch',
+    updated_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (user_id, module)
+);
+
+-- One-time backfill of practice done before the engine existed, per user and
+-- module (skipped once the user has any sample there). Old speaking support
+-- 1/2/3 (script/keywords/free) maps to levels 1/3/4; past interview answers
+-- were read from the teleprompter (level 1) and have no timing.
+INSERT INTO flow_samples (id, user_id, module, level, kind, session_key, score, flow, duration_ms, long_pauses, created_at)
+SELECT a.id, a.user_id, i.module, CASE a.support WHEN 2 THEN 3 WHEN 3 THEN 4 ELSE 1 END, a.kind, a.id::text,
+       a.score, a.flow, a.duration_ms, a.long_pauses, a.created_at
+FROM speech_attempts a JOIN speech_items i ON i.id = a.item_id
+WHERE NOT EXISTS (SELECT 1 FROM flow_samples f WHERE f.user_id = a.user_id AND f.module = i.module)
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO flow_samples (id, user_id, module, level, kind, session_key, score, flow, created_at)
+SELECT e.id, e.user_id, 'interview', 1, 'main', COALESCE(e.interview_id::text, '') || ':' || to_char(e.created_at, 'YYYY-MM-DD'),
+       e.score, e.fluency, e.created_at
+FROM answer_evaluations e
+WHERE NOT EXISTS (SELECT 1 FROM flow_samples f WHERE f.user_id = e.user_id AND f.module = 'interview')
+ON CONFLICT (id) DO NOTHING;
+
 -- Per-user AI provider configuration (BYOK). api_key_enc is AES-GCM encrypted.
 CREATE TABLE IF NOT EXISTS ai_settings (
     user_id     UUID PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,

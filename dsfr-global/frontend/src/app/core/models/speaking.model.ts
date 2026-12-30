@@ -1,9 +1,11 @@
+import { ModuleProgress } from './progression.model';
+
 /** Spoken practice shared by Daily Practice and Resume Talk. */
 
 export type SpeechModule = 'daily' | 'resume';
 export type SpeechKind = 'daily' | 'pitch' | 'experience' | 'star' | 'question';
-/** 1 = full script, 2 = keywords only, 3 = no support. 4 on an item means mastered. */
-export type SupportLevel = 1 | 2 | 3;
+/** Scaffolding level 1-4: full draft, partial draft, anchors, no draft. */
+export type SupportLevel = 1 | 2 | 3 | 4;
 
 export interface SpeechPhrase { pt: string; en: string; }
 
@@ -73,8 +75,8 @@ export interface AttemptInput {
 export interface AttemptResult {
   attempt: SpeechAttempt;
   item: SpeechItem;
-  unlocked: boolean;
-  mastered: boolean;
+  /** The module's level after this attempt (level-ups included). */
+  progress: ModuleProgress;
 }
 
 export interface SpeechDayStat {

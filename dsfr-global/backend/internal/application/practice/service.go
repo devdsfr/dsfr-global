@@ -482,8 +482,12 @@ func (s *Service) ScoreSession(ctx context.Context, userID uuid.UUID, in ScoreSe
 		return nil, err
 	}
 
-	out := &SessionScoreOutput{Answers: []SessionAnswerScore{}}
-	var sumScore, sumFluency, sumGrammar, sumVocab, sumContent, contentGraded int
+	out := &SessionScoreOutput{Answers: []SessionAnswerScore{}, FollowUps: []FollowUpScore{}}
+	var sumScore, sumFluency, sumGrammar, sumVocab, sumContent, contentGraded, sumFlow int
+	level := min(max(in.Level, career.LevelFullDraft), career.MaxLevel)
+	sessionID := uuid.New()
+	lang := langFrom(ctx)
+	samples := []career.FlowSample{}
 
 	for _, answer := range in.Answers {
 		if answer.TurnIndex < 0 || answer.TurnIndex >= len(interview.Turns) {
@@ -502,6 +506,16 @@ func (s *Service) ScoreSession(ctx context.Context, userID uuid.UUID, in ScoreSe
 			Vocabulary: local.Vocabulary, Content: local.Content, Topic: turn.Topic,
 			Covered: local.Covered, Missed: local.Missed, Tips: local.Tips,
 		}
+		// Flow comes from how it was spoken; typed answers fall back to the
+		// fluency estimate from the text.
+		graded.Flow, graded.LongPauses = graded.Fluency, answer.LongPauses
+		if answer.DurationMs > 0 {
+			graded.Flow = scoreSpeech(lang, &career.SpeechItem{}, AttemptInput{Kind: "follow_up", Transcript: answer.Transcript,
+				DurationMs: answer.DurationMs, LongPauses: answer.LongPauses, LongestPauseMs: answer.LongestPauseMs}).Flow
+		}
+		sumFlow += graded.Flow
+		samples = append(samples, career.FlowSample{Level: level, Kind: "main", SessionKey: sessionID.String(),
+			Score: graded.Score, Flow: graded.Flow, DurationMs: answer.DurationMs, LongPauses: answer.LongPauses})
 		if len(turn.ExpectedPoints) == 0 {
 			// No rubric on this turn: a zero would read as "covered nothing".
 			// Empty slices, never nil — a nil slice marshals to JSON null and
@@ -538,8 +552,23 @@ func (s *Service) ScoreSession(ctx context.Context, userID uuid.UUID, in ScoreSe
 	out.Fluency = sumFluency / out.Answered
 	out.Grammar = sumGrammar / out.Answered
 	out.Vocabulary = sumVocab / out.Answered
+	out.Flow = sumFlow / out.Answered
 	if contentGraded > 0 {
 		out.Content = sumContent / contentGraded
+	}
+
+	// Follow-ups: no model answer, graded on flow and grammar. They are shown
+	// in the report but never count toward the level (main answers do).
+	for _, f := range in.FollowUps {
+		if strings.TrimSpace(f.Transcript) == "" {
+			continue
+		}
+		sc := scoreSpeech(lang, &career.SpeechItem{}, AttemptInput{Kind: "follow_up", Support: level, Transcript: f.Transcript,
+			DurationMs: f.DurationMs, LongPauses: f.LongPauses, LongestPauseMs: f.LongestPauseMs})
+		out.FollowUps = append(out.FollowUps, FollowUpScore{TurnIndex: f.TurnIndex, Question: strings.TrimSpace(f.Question),
+			Transcript: strings.TrimSpace(f.Transcript), Score: sc.Score, Flow: sc.Flow, Grammar: sc.Grammar, Tips: sc.Tips})
+		samples = append(samples, career.FlowSample{Level: level, Kind: "follow_up", SessionKey: sessionID.String(),
+			Score: sc.Score, Flow: sc.Flow, DurationMs: f.DurationMs, LongPauses: f.LongPauses})
 	}
 
 	// Record the session so the activity calendar can show what was trained.
@@ -552,13 +581,18 @@ func (s *Service) ScoreSession(ctx context.Context, userID uuid.UUID, in ScoreSe
 			}
 		}
 	}
-	session := &career.PracticeSession{ID: uuid.New(), UserID: userID,
+	session := &career.PracticeSession{ID: sessionID, UserID: userID,
 		InterviewID: interviewID, JobID: interview.JobID, JobTitle: jobTitle,
 		Answers: out.Answered, Score: out.Score, CreatedAt: time.Now().UTC()}
 	if err := s.repo.SaveSession(ctx, session); err != nil {
 		return nil, err
 	}
 	out.Progress = s.progressAfterSession(ctx, userID)
+	prog, err := s.recordFlow(ctx, userID, career.ProgInterview, samples)
+	if err != nil {
+		return nil, err
+	}
+	out.Progression = prog
 	return out, nil
 }
 

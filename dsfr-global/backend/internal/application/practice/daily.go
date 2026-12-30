@@ -34,8 +34,7 @@ type DailyDayOutput struct {
 	Day   string           `json:"day"`
 	Teams []string         `json:"teams"`
 	Items []SpeechItemView `json:"items"` // one per daily with notes, in team order
-	// SuggestedSupport is where today's practice should start, from recent
-	// results: the support is removed gradually as scores rise.
+	// SuggestedSupport is the Daily module's current level (progression engine).
 	SuggestedSupport int  `json:"suggested_support"`
 	Prepared         bool `json:"prepared"` // every item with notes has its English version
 }
@@ -105,31 +104,12 @@ func (s *Service) DailyDay(ctx context.Context, userID uuid.UUID, day string) (*
 	return out, nil
 }
 
-// suggestedDailySupport looks at the last daily attempts: once a support
-// level is passed consistently (3+ attempts averaging 75+), the next one is
-// suggested — the "remove the support gradually" rule.
 func (s *Service) suggestedDailySupport(ctx context.Context, userID uuid.UUID) int {
-	recent, err := s.repo.RecentSpeechAttempts(ctx, userID, "daily", 12)
+	p, err := s.repo.GetModuleProgress(ctx, userID, career.ProgDaily)
 	if err != nil {
-		return career.SupportScript
+		return career.LevelFullDraft
 	}
-	return suggestSupport(recent)
-}
-
-func suggestSupport(recent []career.SpeechAttempt) int {
-	sum := map[int]int{}
-	n := map[int]int{}
-	for _, a := range recent {
-		sum[a.Support] += a.Score
-		n[a.Support]++
-	}
-	suggested := career.SupportScript
-	for level := career.SupportScript; level <= career.SupportFree; level++ {
-		if n[level] >= 3 && sum[level]/n[level] >= career.UnlockScore {
-			suggested = min(level+1, career.SupportFree)
-		}
-	}
-	return suggested
+	return p.Level
 }
 
 // SaveDailyNotes upserts the Portuguese notes. Notes that changed lose their

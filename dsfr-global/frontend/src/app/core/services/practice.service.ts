@@ -60,7 +60,10 @@ export class PracticeService {
   /** Grades a whole session at once, so nothing interrupts the interview. */
   scoreSession(payload: {
     interview_id: string;
-    answers: { turn_index: number; transcript: string }[];
+    answers: { turn_index: number; transcript: string; duration_ms?: number; long_pauses?: number; longest_pause_ms?: number }[];
+    /** Scaffolding level the session was spoken at (progression engine). */
+    level?: number;
+    follow_ups?: { turn_index: number; question: string; transcript: string; duration_ms: number; long_pauses: number; longest_pause_ms: number }[];
   }): Observable<SessionScore> {
     return this.http.post<SessionScore>(`${this.api}/interview/score-session`, payload);
   }

@@ -27,7 +27,7 @@ import (
 
 // AttemptInput is one recording sent by the browser.
 type AttemptInput struct {
-	Support        int    `json:"support" binding:"min=1,max=3"`
+	Support        int    `json:"support" binding:"min=1,max=4"`
 	Kind           string `json:"kind" binding:"omitempty,oneof=main follow_up"`
 	Prompt         string `json:"prompt" binding:"max=600"`
 	Transcript     string `json:"transcript" binding:"max=8000"`
@@ -38,10 +38,10 @@ type AttemptInput struct {
 
 // AttemptOutput is the scored attempt plus what changed on the item.
 type AttemptOutput struct {
-	Attempt  SpeechAttemptView `json:"attempt"`
-	Item     SpeechItemView    `json:"item"`
-	Unlocked bool              `json:"unlocked"` // a new support level opened
-	Mastered bool              `json:"mastered"` // passed with no support
+	Attempt SpeechAttemptView `json:"attempt"`
+	Item    SpeechItemView    `json:"item"`
+	// Progress is the module's level after this attempt (level-ups included).
+	Progress *ModuleProgressView `json:"progress"`
 }
 
 // SpeechItemView is the API shape of an item.
@@ -227,7 +227,7 @@ func scoreSpeech(lang string, it *career.SpeechItem, in AttemptInput) speechScor
 	}
 
 	// XP: harder support pays more, follow-ups are a bonus round.
-	mult := map[int]float64{1: 1, 2: 1.5, 3: 2}[in.Support]
+	mult := map[int]float64{1: 1, 2: 1.25, 3: 1.5, 4: 2}[in.Support]
 	if !main {
 		mult = 0.5
 	}
@@ -293,23 +293,6 @@ func clampF(v float64) float64 {
 	return math.Max(0, math.Min(100, v))
 }
 
-// progress applies a main attempt to the item's level. Any support can be
-// chosen; passing one unlocks the next, passing "free" masters the item.
-func progress(it *career.SpeechItem, support, score int) (unlocked, mastered bool) {
-	if it.Level < career.SupportScript {
-		it.Level = career.SupportScript
-	}
-	if score >= career.MasteryScore && support == career.SupportFree && it.Level < career.LevelMastered {
-		it.Level = career.LevelMastered
-		return false, true
-	}
-	if score >= career.UnlockScore && support < career.SupportFree && it.Level <= support {
-		it.Level = support + 1
-		return true, false
-	}
-	return false, false
-}
-
 // ---- Service ----------------------------------------------------------------
 
 // RecordAttempt scores a recording, stores it and moves the item's level.
@@ -341,12 +324,18 @@ func (s *Service) RecordAttempt(ctx context.Context, userID, itemID uuid.UUID, i
 		if sc.Score > it.BestScore {
 			it.BestScore = sc.Score
 		}
-		out.Unlocked, out.Mastered = progress(it, in.Support, sc.Score)
+		it.Level = max(it.Level, in.Support) // highest level this item was spoken at
 		if err := s.repo.UpdateSpeechItem(ctx, it); err != nil {
 			return nil, err
 		}
 	}
 	out.Item = itemView(it)
+	prog, err := s.recordFlow(ctx, userID, it.Module, []career.FlowSample{{ID: a.ID, Level: in.Support, Kind: in.Kind,
+		SessionKey: a.ID.String(), Score: sc.Score, Flow: sc.Flow, DurationMs: in.DurationMs, LongPauses: in.LongPauses}})
+	if err != nil {
+		return nil, err
+	}
+	out.Progress = prog
 	return out, nil
 }
 

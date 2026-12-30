@@ -17,6 +17,44 @@ import {
 import { PracticeService } from '../../core/services/practice.service';
 import { ProgressCounterComponent } from '../progress/progress-counter.component';
 import { ProgressStore } from '../../core/services/progress-store.service';
+import { ModuleProgress, ScaffoldLevel } from '../../core/models/progression.model';
+import { ProgressionService } from '../../core/services/progression.service';
+import { LevelPanelComponent } from '../../shared/progression/level-panel.component';
+import { LEVELS, buildScaffold } from '../../shared/progression/scaffold';
+
+/** A silence this long between recognition results counts as a freeze. */
+const LONG_PAUSE_MS = 2500;
+
+/**
+ * Probing questions an interviewer improvises after an answer. Asked at the
+ * higher levels so the candidate can't rely on a memorised script.
+ */
+const FOLLOW_UPS = [
+  'Can you give me a concrete example of that?',
+  'What would you do differently if you did it again?',
+  'How did you measure the impact?',
+  'Why did you choose that approach over the alternatives?',
+  'What was the hardest part, and how did you handle it?',
+  'How would you explain that to a non-technical stakeholder?',
+  'What trade-offs did you consider?',
+  'What happens if that service goes down in production?',
+  'How did your team react to that decision?',
+  'What did you learn from that experience?',
+  'How would that work at ten times the scale?',
+  'Who else was involved, and what was your specific part?'
+];
+
+interface TimedAnswer {
+  turn_index: number;
+  transcript: string;
+  duration_ms: number;
+  long_pauses: number;
+  longest_pause_ms: number;
+}
+
+interface FollowUpAnswer extends TimedAnswer {
+  question: string;
+}
 
 type Stage = 'loading' | 'setup' | 'ready' | 'generating' | 'practicing' | 'finished';
 
@@ -36,7 +74,7 @@ interface SpeechRecognitionLike extends EventTarget {
 @Component({
   selector: 'app-interviews',
   standalone: true,
-  imports: [RouterLink, ProgressCounterComponent],
+  imports: [RouterLink, ProgressCounterComponent, LevelPanelComponent],
   template: `
     <!-- Practice happens in English: this screen is never translated. -->
     <div class="p-4 sm:p-8 max-w-4xl mx-auto" data-i18n-skip>
@@ -69,6 +107,10 @@ interface SpeechRecognitionLike extends EventTarget {
             <h1 class="text-2xl font-bold">DSFR Interview</h1>
             <p class="text-gray-400 mt-1">The interviewer speaks, the teleprompter guides you, and the AI scores what you say.</p>
           </header>
+
+          <div class="mb-6">
+            <app-level-panel [progress]="flowLevel()" title="Mock interview" (progressChange)="flowLevel.set($event)" />
+          </div>
 
           @if (!aiReady()) {
             <div class="card mb-4 border-l-4 border-l-amber-500">
@@ -251,8 +293,32 @@ interface SpeechRecognitionLike extends EventTarget {
           </div>
 
           <div class="card bg-black/40 border-brand/30 mb-6">
-            <p class="text-xs uppercase tracking-wider text-gray-400 mb-4">📺 Teleprompter — read this aloud</p>
-            <p class="text-2xl leading-relaxed font-medium tracking-wide">{{ turn().answer }}</p>
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+              <p class="text-xs uppercase tracking-wider text-gray-400">{{ teleprompterTitle() }}</p>
+              <span class="text-xs px-2 py-0.5 rounded-full border border-brand/40 text-brand">Level {{ sessionLevel() }} · {{ levelLabel(sessionLevel()) }}</span>
+            </div>
+            @switch (sessionLevel()) {
+              @case (1) { <p class="text-2xl leading-relaxed font-medium tracking-wide">{{ turn().answer }}</p> }
+              @case (2) {
+                <ol class="space-y-2 text-xl leading-relaxed font-medium">
+                  @for (line of scaffold().partial; track $index) { <li>{{ line }}</li> }
+                </ol>
+              }
+              @case (3) {
+                <ul class="flex flex-wrap gap-2">
+                  @for (a of scaffold().anchors; track $index) { <li class="text-base px-3 py-1.5 rounded-lg bg-brand/15 text-brand">{{ a }}</li> }
+                </ul>
+              }
+              @default {
+                <p class="text-lg text-gray-300">No draft — answer directly, like in the real interview.</p>
+                @if (transcript()) {
+                  <details class="mt-3">
+                    <summary class="text-sm text-gray-400 cursor-pointer">Show the model answer</summary>
+                    <p class="text-base leading-relaxed text-gray-200 mt-2">{{ turn().answer }}</p>
+                  </details>
+                }
+              }
+            }
           </div>
 
           <!-- Recorder -->
@@ -285,7 +351,7 @@ interface SpeechRecognitionLike extends EventTarget {
             } @else if (recording()) {
               <p class="text-sm text-gray-400 italic">Listening… speak now.</p>
             } @else {
-              <p class="text-sm text-gray-400 italic">Press record and read the teleprompter out loud.</p>
+              <p class="text-sm text-gray-400 italic">{{ sessionLevel() === 1 ? 'Press record and read the teleprompter out loud.' : 'Press record and answer out loud.' }}</p>
             }
 
             <div aria-live="polite" class="min-h-[1.25rem]">
@@ -299,6 +365,31 @@ interface SpeechRecognitionLike extends EventTarget {
               }
             </div>
           </div>
+
+          <!-- Unpredictable follow-up (levels 3-4) -->
+          @if (followUp(); as fq) {
+            <div class="card mb-6 border-l-4 border-l-amber-400" aria-live="polite">
+              <div class="flex items-start justify-between gap-4 mb-3">
+                <div>
+                  <p class="text-xs uppercase tracking-wider text-gray-400 mb-1">🎲 Follow-up — not in the script</p>
+                  <p class="text-lg">{{ fq.question }}</p>
+                </div>
+                <button class="shrink-0 text-sm text-brand hover:text-brand-hover" (click)="say(fq.question)">🔊 Repeat</button>
+              </div>
+              @if (micSupported()) {
+                <button class="px-4 py-2 rounded-lg text-sm font-medium transition-colors"
+                        [class]="followRecording() ? 'bg-red-500/20 text-red-300 border border-red-500/50' : 'bg-brand text-white hover:bg-brand-hover'"
+                        (click)="toggleFollowUpRecording()" [disabled]="recording()">
+                  {{ followRecording() ? '⏹ Stop' : '● Answer the follow-up' }}
+                </button>
+              }
+              @if (followTranscript()) {
+                <textarea rows="2" class="input text-sm bg-black/30 mt-3" [value]="followTranscript()"
+                          (input)="onFollowUpEdit($any($event.target).value)" aria-label="Follow-up answer"></textarea>
+                <p class="text-sm text-emerald-300/90 mt-1">Follow-up answer saved — it is scored at the end.</p>
+              }
+            </div>
+          }
 
           <!-- Feedback -->
           @if (evaluation(); as ev) {
@@ -407,6 +498,26 @@ interface SpeechRecognitionLike extends EventTarget {
                 }
               </div>
             </div>
+
+            @if (report.progression) {
+              <div class="mb-6">
+                <app-level-panel [progress]="report.progression" title="Mock interview" (progressChange)="flowLevel.set($event)" />
+              </div>
+            }
+
+            @if (report.follow_ups.length) {
+              <div class="card mb-6">
+                <p class="text-xs uppercase tracking-wider text-gray-400 mb-3">🎲 Follow-up questions</p>
+                @for (f of report.follow_ups; track $index) {
+                  <div class="py-2 border-t border-surface-border first:border-t-0">
+                    <p class="text-sm font-medium">{{ f.question }}</p>
+                    <p class="text-sm text-gray-400 mt-1">"{{ f.transcript }}"</p>
+                    <p class="text-xs text-gray-400 mt-1">Score {{ f.score }} · Flow {{ f.flow }} · Grammar {{ f.grammar }}</p>
+                    @for (tip of f.tips; track tip) { <p class="text-xs text-amber-200/90 mt-1">💡 {{ tip }}</p> }
+                  </div>
+                }
+              </div>
+            }
 
             @if (report.progress) {
               <div class="mb-6">
@@ -615,7 +726,28 @@ export class InterviewsComponent implements OnInit, OnDestroy {
 
   readonly transcriptEdited = signal(false);
   /** Answers banked during the session, graded together at the end. */
-  readonly answers = signal<{ turn_index: number; transcript: string }[]>([]);
+  readonly answers = signal<TimedAnswer[]>([]);
+  readonly followUps = signal<FollowUpAnswer[]>([]);
+  readonly followUp = signal<{ turn_index: number; question: string } | null>(null);
+  readonly followTranscript = signal('');
+  readonly followRecording = signal(false);
+  /** Shared progression engine: the Interview module's level. */
+  readonly flowLevel = signal<ModuleProgress | null>(null);
+  /** Level this session is spoken at (fixed when the session starts). */
+  readonly sessionLevel = signal<ScaffoldLevel>(1);
+  readonly scaffold = computed(() => buildScaffold(this.turn().answer, this.turn().expected_points, this.sessionLevel()));
+  readonly teleprompterTitle = computed(() => ({
+    1: '📺 Teleprompter — read this aloud',
+    2: '✂️ Partial draft — complete each sentence',
+    3: '⚓ Anchors — build the answer around them',
+    4: '🎯 No draft'
+  })[this.sessionLevel()]);
+  private readonly progression = inject(ProgressionService);
+  private timing = { startedAt: 0, lastHeardAt: 0, pauses: 0, longest: 0 };
+  private answerTiming = new Map<number, Omit<TimedAnswer, 'turn_index' | 'transcript'>>();
+  private askedFollowUps = new Set<string>();
+  private followRecognition: SpeechRecognitionLike | null = null;
+  private followTiming = { startedAt: 0, lastHeardAt: 0, pauses: 0, longest: 0 };
   readonly sessionReport = signal<SessionScore | null>(null);
   /** 10-interview report counter shown on the setup screen. */
   readonly progress = signal<ProgressCounter | null>(null);
@@ -686,7 +818,9 @@ export class InterviewsComponent implements OnInit, OnDestroy {
     const base = [
       { label: 'Fluency', value: report.fluency },
       { label: 'Grammar', value: report.grammar },
-      { label: 'Vocabulary', value: report.vocabulary }
+      { label: 'Vocabulary', value: report.vocabulary },
+      // Flow: pauses, pace and fillers, measured while speaking.
+      ...(report.answers.some((a) => a.long_pauses > 0 || a.flow !== a.fluency) ? [{ label: 'Flow', value: report.flow }] : [])
     ];
     return report.content > 0 ? [...base, { label: 'Content', value: report.content }] : base;
   }
@@ -704,6 +838,7 @@ export class InterviewsComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
+    this.progression.module('interview').subscribe({ next: (p) => this.flowLevel.set(p), error: () => void 0 });
     this.practice.getProgress().subscribe({ next: (o) => this.progress.set(o.counter), error: () => void 0 });
     const SR = (window as any).SpeechRecognition ?? (window as any).webkitSpeechRecognition;
     this.micSupported.set(!!SR);
@@ -789,6 +924,10 @@ export class InterviewsComponent implements OnInit, OnDestroy {
     this.current.set(0);
     this.sessionScores.set([]);
     this.answers.set([]);
+    this.followUps.set([]);
+    this.answerTiming.clear();
+    this.askedFollowUps.clear();
+    this.sessionLevel.set((this.flowLevel()?.level ?? 1) as ScaffoldLevel);
     this.sessionReport.set(null);
     this.resetAnswerState();
     this.stage.set('practicing');
@@ -836,10 +975,12 @@ export class InterviewsComponent implements OnInit, OnDestroy {
 
     this.scoring.set(true);
     this.evalError.set(null);
-    this.practice.scoreSession({ interview_id: script.id, answers: recorded }).subscribe({
+    this.practice.scoreSession({ interview_id: script.id, answers: recorded, level: this.sessionLevel(),
+      follow_ups: this.followUps().filter((f) => f.transcript.trim()) }).subscribe({
       next: (report) => {
         this.scoring.set(false);
         this.sessionReport.set(report);
+        if (report.progression) this.flowLevel.set(report.progression);
         if (report.progress) {
           this.progress.set({ ...report.progress, just_completed: false });
           this.progressStore.set(report.progress);
@@ -860,6 +1001,11 @@ export class InterviewsComponent implements OnInit, OnDestroy {
   }
 
   private resetAnswerState(): void {
+    this.followRecognition?.stop();
+    this.followRecognition = null;
+    this.followRecording.set(false);
+    this.followUp.set(null);
+    this.followTranscript.set('');
     this.transcript.set('');
     this.evaluation.set(null);
     this.evalError.set(null);
@@ -929,6 +1075,7 @@ export class InterviewsComponent implements OnInit, OnDestroy {
 
     let finalText = '';
     rec.onresult = (e: any) => {
+      this.trackPause(this.timing);
       let interim = '';
       for (let i = e.resultIndex; i < e.results.length; i++) {
         if (e.results[i].isFinal) finalText += this.bestAlternative(e.results[i]) + ' ';
@@ -945,7 +1092,12 @@ export class InterviewsComponent implements OnInit, OnDestroy {
     // candidate moves on. The whole session is scored once, at the end.
     rec.onend = () => {
       this.recording.set(false);
+      const t = this.timing;
+      if (t.lastHeardAt > t.startedAt) {
+        this.answerTiming.set(this.current(), { duration_ms: t.lastHeardAt - t.startedAt, long_pauses: t.pauses, longest_pause_ms: t.longest });
+      }
       this.bankAnswer();
+      this.maybeAskFollowUp();
     };
 
     this.recognition = rec;
@@ -953,6 +1105,7 @@ export class InterviewsComponent implements OnInit, OnDestroy {
     this.evaluation.set(null);
     this.evalError.set(null);
     this.transcript.set('');
+    this.timing = { startedAt: Date.now(), lastHeardAt: Date.now(), pauses: 0, longest: 0 };
     this.recording.set(true);
     rec.start();
   }
@@ -976,11 +1129,103 @@ export class InterviewsComponent implements OnInit, OnDestroy {
     const text = this.transcript().trim();
     if (!text) return;
     const index = this.current();
+    const timing = this.answerTiming.get(index) ?? { duration_ms: 0, long_pauses: 0, longest_pause_ms: 0 };
     this.answers.update((list) => {
       const next = list.filter((a) => a.turn_index !== index);
-      next.push({ turn_index: index, transcript: text });
+      next.push({ turn_index: index, transcript: text, ...timing });
       return next;
     });
+  }
+
+  /** Counts a freeze when the gap since the last recognised words is long. */
+  private trackPause(t: { startedAt: number; lastHeardAt: number; pauses: number; longest: number }): void {
+    const now = Date.now();
+    const gap = now - t.lastHeardAt;
+    if (t.lastHeardAt !== t.startedAt && gap >= LONG_PAUSE_MS) {
+      t.pauses++;
+      t.longest = Math.max(t.longest, gap);
+    }
+    t.lastHeardAt = now;
+  }
+
+  levelLabel(l: number): string {
+    return LEVELS[l - 1]?.label ?? '';
+  }
+
+  /** Levels 3-4: after an answer, the interviewer improvises a follow-up. */
+  private maybeAskFollowUp(): void {
+    if (this.sessionLevel() < 3 || !this.transcript().trim() || this.followUp()) return;
+    const index = this.current();
+    if (this.followUps().some((f) => f.turn_index === index)) return;
+    const pool = FOLLOW_UPS.filter((q) => !this.askedFollowUps.has(q));
+    const question = (pool.length ? pool : FOLLOW_UPS)[Math.floor(Math.random() * (pool.length || FOLLOW_UPS.length))];
+    this.askedFollowUps.add(question);
+    this.followUp.set({ turn_index: index, question });
+    this.say(question);
+  }
+
+  say(text: string): void {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'en-US';
+    u.rate = 0.92;
+    const voice = speechSynthesis.getVoices().find((v) => v.lang.startsWith('en'));
+    if (voice) u.voice = voice;
+    speechSynthesis.speak(u);
+  }
+
+  toggleFollowUpRecording(): void {
+    if (this.followRecording()) {
+      this.followRecognition?.stop();
+      return;
+    }
+    const SR = (window as any).SpeechRecognition ?? (window as any).webkitSpeechRecognition;
+    const fq = this.followUp();
+    if (!SR || !fq) return;
+    speechSynthesis.cancel();
+    const rec: SpeechRecognitionLike = new SR();
+    rec.lang = 'en-US';
+    rec.continuous = true;
+    rec.interimResults = true;
+    rec.maxAlternatives = 1;
+    let finalText = '';
+    rec.onresult = (e: any) => {
+      this.trackPause(this.followTiming);
+      let interim = '';
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        if (e.results[i].isFinal) finalText += e.results[i][0].transcript + ' ';
+        else interim += e.results[i][0].transcript;
+      }
+      this.followTranscript.set((finalText + interim).trim());
+    };
+    rec.onerror = () => this.followRecording.set(false);
+    rec.onend = () => {
+      this.followRecording.set(false);
+      this.bankFollowUp();
+    };
+    this.followRecognition = rec;
+    this.followTranscript.set('');
+    this.followTiming = { startedAt: Date.now(), lastHeardAt: Date.now(), pauses: 0, longest: 0 };
+    this.followRecording.set(true);
+    rec.start();
+  }
+
+  onFollowUpEdit(value: string): void {
+    this.followTranscript.set(value);
+    this.bankFollowUp();
+  }
+
+  private bankFollowUp(): void {
+    const fq = this.followUp();
+    const text = this.followTranscript().trim();
+    if (!fq || !text) return;
+    const t = this.followTiming;
+    const timed = t.lastHeardAt > t.startedAt;
+    this.followUps.update((list) => [
+      ...list.filter((f) => f.turn_index !== fq.turn_index),
+      { turn_index: fq.turn_index, question: fq.question, transcript: text,
+        duration_ms: timed ? t.lastHeardAt - t.startedAt : 0, long_pauses: timed ? t.pauses : 0, longest_pause_ms: timed ? t.longest : 0 }
+    ]);
   }
 
   evaluate(): void {

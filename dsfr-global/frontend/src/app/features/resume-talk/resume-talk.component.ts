@@ -8,6 +8,9 @@ import { PracticeService } from '../../core/services/practice.service';
 import { SpeakingService } from '../../core/services/speaking.service';
 import { SpeakingDrillComponent } from '../../shared/speaking/speaking-drill.component';
 import { SpeakingStatsComponent } from '../../shared/speaking/speaking-stats.component';
+import { LevelPanelComponent } from '../../shared/progression/level-panel.component';
+import { ModuleProgress } from '../../core/models/progression.model';
+import { ProgressionService } from '../../core/services/progression.service';
 
 type Section = 'pitches' | 'experiences' | 'stars' | 'questions';
 type NewKind = 'experience' | 'star' | 'question';
@@ -20,7 +23,7 @@ type NewKind = 'experience' | 'star' | 'question';
 @Component({
   selector: 'app-resume-talk',
   standalone: true,
-  imports: [FormsModule, RouterLink, SpeakingDrillComponent, SpeakingStatsComponent],
+  imports: [FormsModule, RouterLink, SpeakingDrillComponent, SpeakingStatsComponent, LevelPanelComponent],
   template: `
     <div class="p-4 sm:p-8 max-w-6xl mx-auto">
       <header class="mb-6 flex flex-wrap items-start justify-between gap-4">
@@ -51,6 +54,8 @@ type NewKind = 'experience' | 'star' | 'question';
 
       <div class="grid lg:grid-cols-[1fr_320px] gap-6">
         <div class="space-y-6 min-w-0">
+          <app-level-panel [progress]="level()" title="Resume Talk · Pitch" (progressChange)="level.set($event)" />
+
           <div class="flex flex-wrap gap-2" role="tablist" aria-label="Resume Talk sections">
             @for (s of sections; track s.id) {
               <button type="button" role="tab" [attr.aria-selected]="section() === s.id"
@@ -118,7 +123,7 @@ type NewKind = 'experience' | 'star' | 'question';
               }
 
               @if (selected(); as it) {
-                <app-speaking-drill [item]="it" (itemChange)="replace($event)" (practiced)="loadStats()" />
+                <app-speaking-drill [item]="it" [progress]="level()" (itemChange)="replace($event)" (practiced)="level.set($event.progress); loadStats()" />
 
                 <details class="mt-6 border-t border-surface-border pt-4" [open]="!it.script">
                   <summary class="text-sm text-gray-300 cursor-pointer">✏️ Edit script</summary>
@@ -155,6 +160,8 @@ type NewKind = 'experience' | 'star' | 'question';
 })
 export class ResumeTalkComponent implements OnInit {
   private readonly speaking = inject(SpeakingService);
+  private readonly progression = inject(ProgressionService);
+  readonly level = signal<ModuleProgress | null>(null);
   private readonly practice = inject(PracticeService);
   protected readonly Math = Math;
 
@@ -193,6 +200,7 @@ export class ResumeTalkComponent implements OnInit {
   ngOnInit(): void {
     this.load();
     this.loadStats();
+    this.progression.module('resume').subscribe({ next: (p) => this.level.set(p), error: () => {} });
     this.practice.listJobs().subscribe({ next: (j) => this.jobs.set(j), error: () => {} });
   }
 

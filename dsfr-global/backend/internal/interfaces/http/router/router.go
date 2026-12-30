@@ -89,6 +89,11 @@ func New(cfg *config.Config, tokens *security.TokenManager,
 			protected.POST("/speaking/items/:id/attempts", practiceHandler.RecordSpeechAttempt)
 			protected.POST("/speaking/attempts/:id/correct", practiceHandler.CorrectSpeechAttempt)
 			protected.GET("/speaking/stats", practiceHandler.SpeechStats)
+
+			protected.GET("/progression", practiceHandler.Progression)
+			protected.GET("/progression/:module", practiceHandler.ModuleProgression)
+			protected.PUT("/progression/:module/level", practiceHandler.SetModuleLevel)
+			protected.GET("/progression/:module/history", practiceHandler.FlowHistory)
 			protected.GET("/job-source/search", practiceHandler.SearchJobs)
 			protected.POST("/job-source/import", practiceHandler.ImportSourceJob)
 			protected.GET("/job-source/settings", practiceHandler.GetJobSourceSettings)

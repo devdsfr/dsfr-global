@@ -217,15 +217,6 @@ func (r *CareerRepository) ListSpeechAttempts(ctx context.Context, userID, itemI
 		WHERE user_id=$1 AND item_id=$2 ORDER BY created_at DESC LIMIT $3`, userID, itemID, limit)
 }
 
-func (r *CareerRepository) RecentSpeechAttempts(ctx context.Context, userID uuid.UUID, module string, limit int) ([]career.SpeechAttempt, error) {
-	return r.listAttempts(ctx, `SELECT a.id, a.user_id, a.item_id, a.support, a.kind, a.prompt, a.transcript,
-		a.duration_ms, a.long_pauses, a.longest_pause_ms, a.words, a.wpm, a.fillers, a.flow, a.coverage,
-		a.grammar, a.score, a.xp, a.covered, a.missed, a.tips, a.correction, a.created_at
-		FROM speech_attempts a JOIN speech_items i ON i.id = a.item_id
-		WHERE a.user_id=$1 AND i.module=$2 AND a.kind='main'
-		ORDER BY a.created_at DESC LIMIT $3`, userID, module, limit)
-}
-
 func (r *CareerRepository) FindSpeechAttempt(ctx context.Context, userID, id uuid.UUID) (*career.SpeechAttempt, error) {
 	a, err := scanSpeechAttempt(r.pool.QueryRow(ctx, `SELECT `+speechAttemptColumns+`
 		FROM speech_attempts WHERE user_id=$1 AND id=$2`, userID, id))

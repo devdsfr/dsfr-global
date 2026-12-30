@@ -6,6 +6,9 @@ import { DailyDayView, DailyHistoryDay, SpeechItem, SpeechStats } from '../../co
 import { SpeakingService } from '../../core/services/speaking.service';
 import { SpeakingDrillComponent } from '../../shared/speaking/speaking-drill.component';
 import { SpeakingStatsComponent } from '../../shared/speaking/speaking-stats.component';
+import { LevelPanelComponent } from '../../shared/progression/level-panel.component';
+import { ModuleProgress } from '../../core/models/progression.model';
+import { ProgressionService } from '../../core/services/progression.service';
 
 function localDay(d = new Date()): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -26,7 +29,7 @@ const DRAFT_GOAL_MS = 120_000;
 @Component({
   selector: 'app-daily',
   standalone: true,
-  imports: [FormsModule, RouterLink, SpeakingDrillComponent, SpeakingStatsComponent],
+  imports: [FormsModule, RouterLink, SpeakingDrillComponent, SpeakingStatsComponent, LevelPanelComponent],
   template: `
     <div class="p-4 sm:p-8 max-w-6xl mx-auto">
       <header class="mb-6 flex flex-wrap items-start justify-between gap-4">
@@ -49,6 +52,8 @@ const DRAFT_GOAL_MS = 120_000;
 
       <div class="grid lg:grid-cols-[1fr_320px] gap-6">
         <div class="space-y-6 min-w-0">
+          <app-level-panel [progress]="level()" title="Daily Practice" (progressChange)="level.set($event)" />
+
           <!-- Step 1: quick draft -->
           <section class="card">
             <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
@@ -119,8 +124,8 @@ const DRAFT_GOAL_MS = 120_000;
                 }
               </div>
               @if (selected(); as it) {
-                <app-speaking-drill [item]="it" [suggestedSupport]="view()?.suggested_support ?? 1"
-                                    (itemChange)="onItemChange($event)" (practiced)="startSession(); loadStats(); loadHistory()" />
+                <app-speaking-drill [item]="it" [progress]="level()"
+                                    (itemChange)="onItemChange($event)" (practiced)="level.set($event.progress); startSession(); loadStats(); loadHistory()" />
               }
             </section>
           }
@@ -156,6 +161,8 @@ const DRAFT_GOAL_MS = 120_000;
 })
 export class DailyComponent implements OnInit, OnDestroy {
   private readonly speaking = inject(SpeakingService);
+  private readonly progression = inject(ProgressionService);
+  readonly level = signal<ModuleProgress | null>(null);
 
   readonly today = localDay();
   readonly draftGoal = DRAFT_GOAL_MS;
@@ -185,6 +192,7 @@ export class DailyComponent implements OnInit, OnDestroy {
     this.load();
     this.loadHistory();
     this.loadStats();
+    this.progression.module('daily').subscribe({ next: (p) => this.level.set(p), error: () => {} });
     this.tick = setInterval(() => {
       if (this.draftStart) this.draftMs.set(Date.now() - this.draftStart);
       if (this.sessionStart) this.sessionMs.set(Date.now() - this.sessionStart);

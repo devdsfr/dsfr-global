@@ -54,6 +54,12 @@ export const routes: Routes = [
           import('./features/tailor/tailor.component').then((m) => m.TailorComponent)
       },
       {
+        path: 'flow',
+        title: `Flow Levels · ${APP}`,
+        loadComponent: () =>
+          import('./features/flow/flow.component').then((m) => m.FlowComponent)
+      },
+      {
         path: 'daily',
         title: `Daily Practice · ${APP}`,
         loadComponent: () =>

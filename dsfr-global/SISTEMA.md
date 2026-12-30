@@ -39,6 +39,7 @@ O fluxo completo do usuário:
 | **Interviews** | Geração do roteiro, teleprompter, voz da entrevistadora, gravação, relatório final | Implementado |
 | **Daily Practice** | Refaz em inglês as dailies reais do dia (até 6, nomes editáveis): rascunho em português, versão em inglês pela IA, treino falado com 3 níveis de apoio, pergunta surpresa do tech lead e histórico por data | Implementado |
 | **Resume Talk** | Currículo falado: pitch de 60–90s (base e um por vaga-alvo), cada experiência, histórias STAR e perguntas clássicas, com o mesmo treino falado | Implementado |
+| **Níveis de flow** | O nível (1–4) de cada módulo falado, o que falta para subir, voltar um nível e o histórico de flow de cada módulo | Implementado |
 | **Progress Reports** | Contador de entrevistas e relatório a cada 10: evolução, erros repetidos, pontos esquecidos e correções das piores respostas | Implementado |
 | **Prep Pack** | Dossiê de preparação por vaga | Implementado |
 | **Debrief** | Análise de entrevista real, com ditado por voz | Implementado |
@@ -107,15 +108,44 @@ O contador de entrevistas (x/10) também aparece no item Interviews do menu.
 
 Os dois módulos usam o mesmo motor. Cada coisa a treinar (uma daily, o pitch, uma experiência, uma história STAR, uma pergunta) é um **item** com roteiro em inglês, pontos-chave, frases-âncora (PT → EN) e perguntas de acompanhamento.
 
-- **Níveis de apoio:** 📜 roteiro completo → 🔑 só palavras-chave → 🎯 sem apoio. O próximo nível abre com nota 75+ no atual; o item fica **dominado** com 80+ sem apoio. Sem apoio, a resposta modelo só aparece depois de falar. A daily sugere o nível do dia (3 tentativas com média 75+ num nível → sugere o próximo).
+- **Níveis:** os do motor de progressão (abaixo), com o nível do módulo. Nos níveis 3–4 a pergunta surpresa aparece sozinha depois da fala; sem rascunho, a resposta modelo só aparece depois de falar.
 - **Gravação:** reconhecimento de voz do navegador (en-US). Silêncio de 2,5s ou mais entre palavras conta como **travada**; o tempo de fala termina na última palavra ouvida. A transcrição pode ser corrigida antes de avaliar; sem microfone, dá para digitar.
-- **Nota (sem IA):** fluidez (travadas por minuto, ritmo de 100–165 palavras/min, vícios de linguagem) 45%, cobertura dos pontos-chave 35%, gramática 20%. Na pergunta surpresa não há roteiro: fluidez 75% e gramática 25%. XP = nota/10 × 1 / 1,5 / 2 conforme o apoio (metade na pergunta surpresa). Dicas em português: travadas, pitch fora dos 60–90s, ritmo, vícios, pontos esquecidos, erros de gramática.
+- **Nota (sem IA):** fluidez (travadas por minuto, ritmo de 100–165 palavras/min, vícios de linguagem) 45%, cobertura dos pontos-chave 35%, gramática 20%. Na pergunta surpresa não há roteiro: fluidez 75% e gramática 25%. XP = nota/10 × 1 / 1,25 / 1,5 / 2 conforme o nível (metade na pergunta surpresa). Dicas em português: travadas, pitch fora dos 60–90s, ritmo, vícios, pontos esquecidos, erros de gramática.
 - **Correção com IA** (opcional, por tentativa): texto corrigido, erros explicados e uma dica.
 - **Evolução:** sequência de dias, XP total, nível (Iniciante → Engenheiro fluente), esta semana x semana passada (tentativas, minutos falando, nota, fluidez, travadas por minuto) e gráfico dos últimos 28 dias.
 
 **Daily Practice.** Rascunho dos 3 blocos com cronômetro (meta: menos de 2 min). Uma única chamada de IA escreve as três versões em inglês ("Yesterday I…", "Today I'm going to…", "I'm blocked by…"), usando só fatos das anotações. Mudar a anotação descarta a versão em inglês antiga, mas mantém o progresso. Qualquer dia anterior pode ser reaberto e repetido pelo histórico.
 
 **Resume Talk.** "Gerar a partir do meu currículo" cria, numa chamada, o que falta: pitch base, uma peça por experiência, pelo menos 3 histórias STAR e as 4 perguntas clássicas (por que empresa internacional, por que sair, maior desafio técnico, conflito no time) — sem inventar fatos; detalhes ausentes viram `[colchetes]` para preencher. Nunca sobrescreve itens existentes e não chama a IA se não falta nada. Pitch por vaga-alvo, histórias novas a partir de anotações em português ("Reescrever a partir das anotações") e edição manual do roteiro.
+
+## Motor de progressão (Níveis de flow)
+
+Uma metodologia só para todo módulo falado — **Daily Practice**, **simulação de entrevista** e **Resume Talk (pitch)**: o rascunho é retirado aos poucos (*scaffolding*). Cada módulo tem o próprio nível; o motor de métricas, as regras e a gamificação são os mesmos.
+
+| Nível | O que aparece na tela |
+|---|---|
+| 1 · 📜 Rascunho completo | A resposta modelo inteira, para ler/falar junto |
+| 2 · ✂️ Rascunho parcial | Só o começo de cada oração (2–4 palavras + "…") |
+| 3 · ⚓ Âncoras | 3–5 palavras por ideia (dos pontos-chave, ou extraídas do texto) |
+| 4 · 🎯 Sem rascunho | Nada — como na situação real |
+
+**Amostras.** Toda resposta falada vira uma amostra de flow (`flow_samples`): módulo, nível em que foi falada, nota, fluidez, tempo falando e travadas. Na entrevista, o navegador mede tempo e pausas de cada resposta (silêncio de 2,5s+ = travada); as respostas de uma mesma entrevista contam como **uma** sessão. Perguntas surpresa são avaliadas, mas não contam para o nível.
+
+**Subida automática.** Medida nas últimas 10 respostas principais dadas no nível atual desde que ele começou:
+
+| Para sair do nível | Sessões | Dias diferentes | Fluidez média | Nota média | Travadas/min | Tempo falando |
+|---|---|---|---|---|---|---|
+| 1 → 2 | 5 | 2 | ≥ 70 | ≥ 70 | ≤ 2,0 | ≥ 3 min |
+| 2 → 3 | 5 | 2 | ≥ 72 | ≥ 70 | ≤ 1,5 | ≥ 3 min |
+| 3 → 4 | 6 | 3 | ≥ 75 | ≥ 72 | ≤ 1,0 | ≥ 4 min |
+
+Quando tudo fica verde, o nível sobe sozinho e a tela comemora ("você já não precisa do rascunho completo"). Respostas digitadas (sem tempo medido) contam para sessões e notas, mas não provam fluidez: travadas/min e tempo falando ficam pendentes.
+
+**Voltar sem punição.** Se a fluidez média das 3 últimas respostas no nível cair abaixo de 55, ou 20+ pontos abaixo do que era no nível anterior, o painel sugere voltar um nível. O usuário pode escolher qualquer nível já desbloqueado a qualquer momento; voltar não tira o que foi desbloqueado. Treinar abaixo do nível atual é permitido (aquecimento), mas só as respostas no nível atual contam para subir.
+
+**Entrevista nos níveis altos.** Nos níveis 3–4, depois de cada resposta a entrevistadora improvisa um follow-up sorteado (exemplo concreto, trade-offs, o que faria diferente, impacto, escala…), sem repetir na sessão, falado em voz alta e respondido por voz — para não decorar roteiro.
+
+**Histórico.** A tela Níveis de flow mostra os três módulos lado a lado com o gráfico dos últimos 90 dias (fluidez e nota por dia, pontos coloridos pelo nível). Na primeira subida da API após esta versão, os treinos anteriores entram no histórico (tentativas faladas e respostas de entrevista, estas como nível 1 e sem tempo).
 
 ## Progress Reports (a cada 10 entrevistas)
 
@@ -238,6 +268,8 @@ A regra de dependência aponta para dentro: `domain` não conhece Gin, pgx nem p
 | `speech_settings` | Nomes das dailies do usuário |
 | `speech_items` | Itens do treino falado (dailies por dia e peças do Resume Talk), com nível e melhor nota |
 | `speech_attempts` | Cada tentativa falada com métricas, dicas e correção da IA |
+| `flow_samples` | Motor de progressão: cada resposta falada de qualquer módulo (nível, nota, fluidez, tempo, travadas) |
+| `module_progress` | Nível atual e nível máximo desbloqueado de cada módulo |
 
 As migrations rodam de forma idempotente na subida da API, porque o Neon não tem hook de inicialização. Rodam dentro de um advisory lock do Postgres, para duas instâncias subindo juntas num deploy não travarem uma à outra.
 
@@ -295,6 +327,13 @@ PUT|DELETE /speaking/items/:id        POST /speaking/items/:id/rewrite
 GET|POST /speaking/items/:id/attempts POST /speaking/attempts/:id/correct
 GET /speaking/stats?module=daily|resume&tz=&days=
 ```
+
+**Motor de progressão** (`:module` = `daily`, `interview` ou `resume`)
+```
+GET /progression                     GET /progression/:module
+PUT /progression/:module/level       GET /progression/:module/history?tz=&days=
+```
+`POST /interview/score-session` aceita `level`, o tempo/pausas de cada resposta e `follow_ups`; a resposta traz `flow`, `follow_ups` e `progression`.
 
 `GET /healthz` responde fora do prefixo, para o health check do Render.
 

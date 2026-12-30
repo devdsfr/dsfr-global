@@ -125,9 +125,22 @@ export interface SessionAnswerScore {
   grammar: number;
   vocabulary: number;
   content: number;
+  /** Pauses, pace and fillers when the answer was timed. */
+  flow: number;
+  long_pauses: number;
   topic: string;
   covered: string[];
   missed: string[];
+  tips: string[];
+}
+
+export interface FollowUpScore {
+  turn_index: number;
+  question: string;
+  transcript: string;
+  score: number;
+  flow: number;
+  grammar: number;
   tips: string[];
 }
 
@@ -139,8 +152,12 @@ export interface SessionScore {
   content: number;
   answered: number;
   answers: SessionAnswerScore[];
+  flow: number;
+  follow_ups: FollowUpScore[];
   /** The 10-interview report counter after this session. */
   progress?: ProgressCounter;
+  /** The Interview module's level after this session (progression engine). */
+  progression?: import('./progression.model').ModuleProgress;
 }
 
 export type RequirementStatus = 'met' | 'partial' | 'missing';

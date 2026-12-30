@@ -93,9 +93,15 @@ type Repository interface {
 	ListSpeechAttempts(ctx context.Context, userID, itemID uuid.UUID, limit int) ([]SpeechAttempt, error)
 	FindSpeechAttempt(ctx context.Context, userID, id uuid.UUID) (*SpeechAttempt, error)
 	SaveSpeechCorrection(ctx context.Context, userID, id uuid.UUID, c *SpeechCorrection) error
-	// RecentSpeechAttempts returns the latest main attempts of a module.
-	RecentSpeechAttempts(ctx context.Context, userID uuid.UUID, module string, limit int) ([]SpeechAttempt, error)
 	ListDailyDays(ctx context.Context, userID uuid.UUID, limit int) ([]DailyDay, error)
 	// SpeechStats groups attempts by local day (tz is an IANA zone name).
 	SpeechStats(ctx context.Context, userID uuid.UUID, module string, since time.Time, tz string) ([]SpeechDayStat, error)
+
+	// Progression engine (shared by every spoken module).
+	SaveFlowSamples(ctx context.Context, samples []FlowSample) error
+	GetModuleProgress(ctx context.Context, userID uuid.UUID, module string) (*ModuleProgress, error)
+	SaveModuleProgress(ctx context.Context, p *ModuleProgress) error
+	// RecentFlowSamples: main answers at one level since a time, newest first.
+	RecentFlowSamples(ctx context.Context, userID uuid.UUID, module string, level int, since time.Time, limit int) ([]FlowSample, error)
+	FlowHistory(ctx context.Context, userID uuid.UUID, module string, since time.Time, tz string) ([]FlowDay, error)
 }
