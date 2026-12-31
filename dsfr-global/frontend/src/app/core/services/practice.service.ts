@@ -205,6 +205,7 @@ export class PracticeService {
       date_posted: f.date_posted,
       page: String(f.page)
     };
+    if (f.exact) params['exact'] = 'true';
     return this.http.get<JobSearchResult>(`${this.api}/job-source/search`, { params });
   }
 

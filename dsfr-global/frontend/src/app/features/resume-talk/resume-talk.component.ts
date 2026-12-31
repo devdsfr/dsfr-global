@@ -1,3 +1,4 @@
+import { SkeletonCardComponent } from '../../shared/ui/skeleton-card.component';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -23,7 +24,7 @@ type NewKind = 'experience' | 'star' | 'question';
 @Component({
   selector: 'app-resume-talk',
   standalone: true,
-  imports: [FormsModule, RouterLink, SpeakingDrillComponent, SpeakingStatsComponent, LevelPanelComponent],
+  imports: [SkeletonCardComponent, FormsModule, RouterLink, SpeakingDrillComponent, SpeakingStatsComponent, LevelPanelComponent],
   template: `
     <div class="p-4 sm:p-8 max-w-6xl mx-auto">
       <header class="mb-6 flex flex-wrap items-start justify-between gap-4">
@@ -35,7 +36,7 @@ type NewKind = 'experience' | 'star' | 'question';
           </p>
         </div>
         @if (data(); as d) {
-          @if (missing()) {
+          @if (missing() && !isEmpty()) {
             <button type="button" class="btn-primary" (click)="generate()" [disabled]="generating() || !d.has_resume">
               @if (generating()) { <span>Writing your scripts…</span> } @else { <span>✨ Generate from my resume</span> }
             </button>
@@ -46,6 +47,19 @@ type NewKind = 'experience' | 'star' | 'question';
       @if (data(); as d) {
         @if (!d.has_resume) {
           <p class="card text-sm text-amber-300 mb-6">Add your resume first so the scripts use your real experience. <a routerLink="/resume" class="underline">My Resume</a></p>
+        } @else if (isEmpty()) {
+          <!-- Nothing generated yet: one clear next step instead of empty tabs. -->
+          <section class="card mb-6 border-brand/40 bg-brand/5 text-center py-8">
+            <p class="text-3xl mb-2" aria-hidden="true">🎙️</p>
+            <h2 class="text-lg font-semibold">Start with your pitch</h2>
+            <p class="text-sm text-gray-300 mt-1 max-w-xl mx-auto">
+              One click writes your 60–90 second pitch, a walkthrough of each experience, 3 STAR stories and the 4 classic questions — from your resume, without inventing anything. Then you train them out loud, with less draft each time.
+            </p>
+            <button type="button" class="btn-primary mt-5" (click)="generate()" [disabled]="generating()">
+              @if (generating()) { <span>Writing your scripts…</span> } @else { <span>✨ Generate from my resume</span> }
+            </button>
+            <p class="text-xs text-gray-400 mt-3">Takes about half a minute. Needs a working key in AI Settings.</p>
+          </section>
         }
       }
       @if (error()) {
@@ -68,7 +82,7 @@ type NewKind = 'experience' | 'star' | 'question';
           </div>
 
           @if (loading()) {
-            <div class="card h-64 animate-pulse"></div>
+            <app-skeleton-card [lines]="6" />
           } @else {
             <section class="card">
               <!-- Items of this section -->
@@ -186,6 +200,12 @@ export class ResumeTalkComponent implements OnInit {
   readonly aiError = signal(false);
   readonly newKind = computed<NewKind>(() => ({ experiences: 'experience', stars: 'star', questions: 'question' } as const)[this.section() as Exclude<Section, 'pitches'>] ?? 'star');
   readonly addTitle = computed(() => ({ experience: 'New experience', star: 'New STAR story', question: 'New question' })[this.newKind()]);
+  /** Nothing at all yet (no pitch, experience, story or question). */
+  readonly isEmpty = computed(() => {
+    const d = this.data();
+    return !!d && !d.pitches.length && !d.experiences.length && !d.stars.length && !d.questions.length;
+  });
+
   /** Something the generator would still create. */
   readonly missing = computed(() => {
     const d = this.data();

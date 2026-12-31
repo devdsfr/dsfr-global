@@ -1,3 +1,4 @@
+import { SkeletonCardComponent } from '../../shared/ui/skeleton-card.component';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -14,13 +15,13 @@ interface DimRow {
 @Component({
   selector: 'app-progress-report',
   standalone: true,
-  imports: [RouterLink],
+  imports: [SkeletonCardComponent, RouterLink],
   template: `
     <div class="p-4 sm:p-8 max-w-5xl mx-auto">
       <a routerLink="/progress" class="text-sm text-gray-400 hover:text-gray-200">← All reports</a>
 
       @if (loading()) {
-        <div class="card h-40 animate-pulse mt-6"></div>
+        <app-skeleton-card class="mt-6" [lines]="2" [bars]="true" />
       } @else if (error()) {
         <div class="card text-center py-12 mt-6">
           <p class="text-red-400 text-sm" role="alert">{{ error() }}</p>
@@ -99,6 +100,9 @@ interface DimRow {
               </div>
             } @else if (r.corrections) {
               @if (r.corrections; as c) {
+                @if (i18n.isForeignText(c.summary)) {
+                  <p class="text-xs text-amber-300/90 mb-2">These corrections were written in English, before the site was in Portuguese. "Regenerate" writes them again in Portuguese.</p>
+                }
                 @if (c.summary) {
                   <div class="card mb-4 border-l-4 border-l-brand">
                     <p class="text-sm text-gray-200 leading-relaxed">{{ c.summary }}</p>

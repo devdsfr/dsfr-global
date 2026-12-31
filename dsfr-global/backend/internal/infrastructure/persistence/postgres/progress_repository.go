@@ -88,6 +88,17 @@ func (r *CareerRepository) SaveProgressReport(ctx context.Context, rep *career.P
 	return err
 }
 
+// UpdateProgressReportStats rewrites a report's numbers (scoring upgrades);
+// the AI corrections are kept.
+func (r *CareerRepository) UpdateProgressReportStats(ctx context.Context, userID, id uuid.UUID, stats career.ReportStats) error {
+	raw, err := json.Marshal(stats)
+	if err != nil {
+		return err
+	}
+	_, err = r.pool.Exec(ctx, `UPDATE progress_reports SET stats=$3 WHERE user_id=$1 AND id=$2`, userID, id, raw)
+	return err
+}
+
 const reportColumns = `id, user_id, cycle, period_start, period_end, stats, corrections, created_at`
 
 func scanReport(row pgx.Row) (*career.ProgressReport, error) {

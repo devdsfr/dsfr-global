@@ -30,6 +30,17 @@ type JobSearchInput struct {
 	RemoteOnly bool   `form:"remote_only"`
 	DatePosted string `form:"date_posted"`
 	Page       int    `form:"page"`
+	// Exact: don't widen the search when it finds nothing.
+	Exact bool `form:"exact"`
+}
+
+// AppliedSearch is the search that actually produced the results — it differs
+// from the request when an empty search was widened.
+type AppliedSearch struct {
+	Keywords   string   `json:"keywords"`
+	Country    string   `json:"country"`
+	DatePosted string   `json:"date_posted"`
+	Widened    []string `json:"widened"` // keywords | country | date
 }
 
 // SourceJob is one result, with how well it fits the résumé.
@@ -51,6 +62,8 @@ type JobSearchOutput struct {
 	ResumeSkills []string    `json:"resume_skills"`
 	// Note explains a limitation of the source used (e.g. remote only).
 	Note string `json:"note,omitempty"`
+	// Applied is set when an empty search was widened to show openings.
+	Applied *AppliedSearch `json:"applied,omitempty"`
 }
 
 // JobSourceSettings is what the settings panel shows. The key is never
@@ -157,6 +170,23 @@ func (s *Service) SearchJobs(ctx context.Context, userID uuid.UUID, in JobSearch
 	if err != nil {
 		return nil, err
 	}
+	// A first page with nothing looks broken: widen step by step (fewer
+	// words, any country, a longer period) until something shows up, and say
+	// what was widened.
+	if len(res.Jobs) == 0 && q.Page == 1 && !in.Exact {
+		for _, w := range widenSearch(q) {
+			wr, werr := searcher.Search(callCtx, w.query)
+			if werr != nil {
+				break
+			}
+			if len(wr.Jobs) > 0 {
+				res, q = wr, w.query
+				out.Keywords = q.Keywords
+				out.Applied = &AppliedSearch{Keywords: q.Keywords, Country: q.Country, DatePosted: q.DatePosted, Widened: w.widened}
+				break
+			}
+		}
+	}
 	out.HasMore = res.HasMore
 
 	imported, err := s.repo.ListJobSourceURLs(ctx, userID)
@@ -250,4 +280,59 @@ func maskSecret(key string) string {
 		return "••••"
 	}
 	return "••••••••" + key[len(key)-4:]
+}
+
+type widenedQuery struct {
+	query   jobsource.Query
+	widened []string
+}
+
+// widenSearch lists broader versions of a search, narrowest first.
+func widenSearch(q jobsource.Query) []widenedQuery {
+	var out []widenedQuery
+	seen := map[string]bool{fmt.Sprint(q): true}
+	add := func(n jobsource.Query, widened ...string) {
+		if key := fmt.Sprint(n); !seen[key] {
+			seen[key] = true
+			out = append(out, widenedQuery{query: n, widened: widened})
+		}
+	}
+	simple := simplerKeywords(q.Keywords)
+	n := q
+	n.Keywords = simple
+	add(n, "keywords")
+	n.Country = ""
+	add(n, "keywords", "country")
+	n.DatePosted = "month"
+	add(n, "keywords", "country", "date")
+	if first := strings.Fields(simple); len(first) > 1 {
+		n.Keywords = first[0]
+		add(n, "keywords", "country", "date")
+	}
+	n.Keywords = ""
+	add(n, "keywords", "country", "date")
+	return out
+}
+
+// simplerKeywords drops alternatives and generic job-title words:
+// "Java or Go backend engineer" → "Java backend".
+func simplerKeywords(kw string) string {
+	generic := map[string]bool{"engineer": true, "developer": true, "senior": true, "sr": true, "jr": true,
+		"junior": true, "pleno": true, "mid": true, "lead": true, "staff": true, "principal": true}
+	words := strings.Fields(kw)
+	var keep []string
+	for i := 0; i < len(words); i++ {
+		w := strings.ToLower(strings.Trim(words[i], ",;/"))
+		switch {
+		case w == "or" || w == "ou":
+			i++ // drop the alternative that follows
+		case w == "and" || w == "e" || generic[w]:
+		default:
+			keep = append(keep, strings.Trim(words[i], ",;/"))
+		}
+	}
+	if len(keep) > 2 {
+		keep = keep[:2]
+	}
+	return strings.Join(keep, " ")
 }

@@ -462,6 +462,13 @@ export interface JobSearchResult {
   has_more: boolean;
   resume_skills: string[];
   note?: string;
+  /** Set when an empty search was widened to show openings. */
+  applied?: {
+    keywords: string;
+    country: string;
+    date_posted: JobSearchFilters['date_posted'];
+    widened: ('keywords' | 'country' | 'date')[];
+  };
 }
 
 export interface JobSearchFilters {
@@ -470,6 +477,8 @@ export interface JobSearchFilters {
   remote_only: boolean;
   date_posted: 'today' | '3days' | 'week' | 'month' | 'all';
   page: number;
+  /** Don't widen an empty search. */
+  exact?: boolean;
 }
 
 export interface JobSourceSettings {

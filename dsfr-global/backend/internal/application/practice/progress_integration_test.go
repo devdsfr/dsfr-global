@@ -46,8 +46,14 @@ func TestProgressReportsIntegration(t *testing.T) {
 	// 23 interviews, each with one scored answer, saved like ScoreSession does.
 	var last *ProgressCounter
 	for i := 1; i <= 23; i++ {
+		// Reports re-score answers from their text: the first cycle answers
+		// poorly, the second one well.
+		transcript := "I is writing unit tests for the payments service every sprint"
+		if i > 10 {
+			transcript = "I write unit and integration tests every sprint, and I use mocking to isolate the payments service."
+		}
 		eval := &career.AnswerEvaluation{ID: uuid.New(), UserID: userID, InterviewID: interviewID, TurnIndex: 0,
-			Transcript: "I is writing unit tests for the payments service every sprint", Score: 40 + i,
+			Transcript: transcript, Score: 40 + i,
 			Fluency: 70, Grammar: 55, Vocabulary: 60, Content: 30 + i, Topic: "testing",
 			Covered: []string{"unit"}, Missed: []string{"Mocking"}, Tips: []string{`Say "I am", never "I is".`}}
 		if err := repo.SaveEvaluation(ctx, eval); err != nil {
@@ -70,8 +76,8 @@ func TestProgressReportsIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(ov.Reports) != 2 || ov.Reports[0].Cycle != 2 || ov.Reports[0].Delta == nil || *ov.Reports[0].Delta != 10 {
-		t.Fatalf("expected 2 reports, newest first, cycle 2 up 10 points: %+v", ov.Reports)
+	if len(ov.Reports) != 2 || ov.Reports[0].Cycle != 2 || ov.Reports[0].Delta == nil || *ov.Reports[0].Delta <= 10 {
+		t.Fatalf("expected 2 reports, newest first, cycle 2 clearly better: %+v", ov.Reports)
 	}
 
 	id, _ := uuid.Parse(ov.Reports[1].ID)
@@ -80,7 +86,8 @@ func TestProgressReportsIntegration(t *testing.T) {
 		t.Fatal(err)
 	}
 	st := rep.Stats
-	if st.Answers != 10 || st.Averages.Score != 45 || st.RecurringIssues[0].Count != 10 || st.MissedPoints[0].Count != 10 {
+	if st.Version != career.ReportStatsVersion || st.Answers != 10 || st.RecurringIssues[0].Count != 10 || st.MissedPoints[0].Count != 10 ||
+		st.Averages.Fluency > st.Averages.Content+60 {
 		t.Fatalf("cycle 1 must hold exactly its 10 answers: %+v", st)
 	}
 	if st.Worst == nil || st.Worst.Question != "Tell me about testing" || st.Worst.ModelAnswer == "" {
@@ -94,6 +101,15 @@ func TestProgressReportsIntegration(t *testing.T) {
 	again, _ := svc.ProgressReport(ctx, userID, id)
 	if again.Corrections == nil || again.Corrections.Summary != "ok" {
 		t.Fatal("corrections not stored")
+	}
+	// An outdated report (made by the old scorer) is recomputed when read,
+	// keeping its AI corrections.
+	if _, err := pool.Exec(ctx, `UPDATE progress_reports SET stats = jsonb_set(stats, '{version}', '1') || '{"averages":{"score":99,"fluency":99,"grammar":99,"vocabulary":99,"content":1}}'::jsonb WHERE id=$1`, id); err != nil {
+		t.Fatal(err)
+	}
+	up, err := svc.ProgressReport(ctx, userID, id)
+	if err != nil || up.Stats.Version != career.ReportStatsVersion || up.Stats.Averages.Score == 99 || up.Corrections == nil {
+		t.Fatalf("outdated report recomputed: %+v %v", up, err)
 	}
 	// Running again must not duplicate reports.
 	if ov2, _ := svc.Progress(ctx, userID); len(ov2.Reports) != 2 {

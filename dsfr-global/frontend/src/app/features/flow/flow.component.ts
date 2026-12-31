@@ -1,3 +1,4 @@
+import { SkeletonCardComponent } from '../../shared/ui/skeleton-card.component';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { forkJoin } from 'rxjs';
@@ -21,7 +22,7 @@ const MODULES: { id: ProgressModule; title: string; link: string; icon: string }
 @Component({
   selector: 'app-flow',
   standalone: true,
-  imports: [RouterLink, LevelPanelComponent, FlowChartComponent],
+  imports: [SkeletonCardComponent, RouterLink, LevelPanelComponent, FlowChartComponent],
   template: `
     <div class="p-4 sm:p-8 max-w-6xl mx-auto">
       <header class="mb-6">
@@ -40,7 +41,7 @@ const MODULES: { id: ProgressModule; title: string; link: string; icon: string }
       </header>
 
       @if (loading()) {
-        <div class="grid gap-6">@for (m of modules; track m.id) { <div class="card h-56 animate-pulse"></div> }</div>
+        <div class="grid gap-6">@for (m of modules; track m.id) { <div class="grid lg:grid-cols-2 gap-6"><app-skeleton-card [lines]="5" /><app-skeleton-card [lines]="1" [bars]="true" /></div> }</div>
       } @else {
         <div class="space-y-8">
           @for (m of modules; track m.id) {

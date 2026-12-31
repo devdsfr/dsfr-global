@@ -1,3 +1,4 @@
+import { SkeletonCardComponent } from '../../shared/ui/skeleton-card.component';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
@@ -9,7 +10,7 @@ import { ProgressCounterComponent } from './progress-counter.component';
 @Component({
   selector: 'app-progress',
   standalone: true,
-  imports: [RouterLink, ProgressCounterComponent],
+  imports: [SkeletonCardComponent, RouterLink, ProgressCounterComponent],
   template: `
     <div class="p-4 sm:p-8 max-w-4xl mx-auto">
       <header class="mb-8">
@@ -21,8 +22,8 @@ import { ProgressCounterComponent } from './progress-counter.component';
       </header>
 
       @if (loading()) {
-        <div class="card h-20 animate-pulse mb-6"></div>
-        <div class="card h-40 animate-pulse"></div>
+        <app-skeleton-card class="mb-6" [lines]="1" [heading]="false" />
+        <app-skeleton-card [lines]="3" />
       } @else if (error()) {
         <div class="card text-center py-12">
           <p class="text-red-400 text-sm mb-4" role="alert">{{ error() }}</p>

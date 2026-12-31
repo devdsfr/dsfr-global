@@ -141,6 +141,11 @@ func (h *Himalayas) Search(ctx context.Context, q Query) (*Result, error) {
 		if d.MinSalary != nil && d.MaxSalary != nil && *d.MaxSalary > 0 {
 			job.Salary = fmt.Sprintf("%.0f – %.0f %s / %s", *d.MinSalary, *d.MaxSalary, d.Currency, d.SalaryPeriod)
 		}
+		// Listed as remote but the text asks for office days: with "100%
+		// remote" on, it doesn't belong in the results.
+		if q.RemoteOnly && job.WorkMode != "remote" {
+			continue
+		}
 		out.Jobs = append(out.Jobs, job)
 	}
 	return out, nil

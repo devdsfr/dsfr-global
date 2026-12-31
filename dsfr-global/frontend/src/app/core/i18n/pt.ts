@@ -761,7 +761,32 @@ export const PT_DICTIONARY: Record<string, string> = {
   '). Clear it to use the default.': '). Apague para usar o padrão.',
   'Clear': 'Apagar',
   'Leave it empty to use the recommended model.': 'Deixe em branco para usar o modelo recomendado.',
-  'Java or Go backend engineer': 'Engenheiro backend Java ou Go'
+  'Java or Go backend engineer': 'Engenheiro backend Java ou Go',
+
+  // ---- Daily Practice / Resume Talk ----------------------------------------
+  'Always on with the free source. Connect a JSearch key to include hybrid and on-site roles.': 'Sempre ligado na fonte grátis. Conecte uma chave do JSearch para incluir vagas híbridas e presenciais.',
+  'The free source only lists remote roles': 'A fonte grátis só tem vagas remotas',
+  'No openings matched your filters, so the search was widened:': 'Nenhuma vaga com os seus filtros, então a busca foi ampliada:',
+  'Back to my filters': 'Voltar aos meus filtros',
+  'all recent roles': 'todas as vagas recentes',
+  'any country': 'qualquer país',
+  'last month': 'último mês',
+  'Could not load right now.': 'Não foi possível carregar agora.',
+  'Could not load': 'Não foi possível carregar',
+  'Next steps': 'Próximos passos',
+  'Add the job you are preparing for — everything else is tailored to it.': 'Cadastre a vaga para a qual você está se preparando — todo o resto se adapta a ela.',
+  'Your 60–90 second pitch is not written yet.': 'Seu pitch de 60–90 segundos ainda não foi escrito.',
+  'Generate it in Resume Talk': 'Gerar no Resume Talk',
+  'Today\'s dailies are not practiced in English yet (10–15 min).': 'As dailies de hoje ainda não foram treinadas em inglês (10–15 min).',
+  'Open Daily Practice': 'Abrir o Daily Practice',
+  'Cycle': 'Ciclo',
+  'Start with your pitch': 'Comece pelo seu pitch',
+  'One click writes your 60–90 second pitch, a walkthrough of each experience, 3 STAR stories and the 4 classic questions — from your resume, without inventing anything. Then you train them out loud, with less draft each time.': 'Um clique escreve seu pitch de 60–90 segundos, a apresentação de cada experiência, 3 histórias STAR e as 4 perguntas clássicas — a partir do seu currículo, sem inventar nada. Depois você treina em voz alta, com menos rascunho a cada vez.',
+  'Takes about half a minute. Needs a working key in AI Settings.': 'Leva cerca de meio minuto. Precisa de uma chave funcionando em Configurações de IA.',
+  'Loading': 'Carregando',
+
+  // ---- Daily Practice / Resume Talk ----------------------------------------
+  'These corrections were written in English, before the site was in Portuguese. "Regenerate" writes them again in Portuguese.': 'Estas correções foram escritas em inglês, antes de o site estar em português. "Gerar de novo" escreve de novo em português.'
 };
 
 /**
@@ -821,5 +846,8 @@ export const PT_PATTERNS: Array<[RegExp, string]> = [
   [/^Flow from (\d+) to (\d+) over (\d+) practice days$/, 'Fluidez de $1 para $2 em $3 dias de treino'],
   [/^Practice session — (\d+)\/100/, 'Sessão de treino — $1/100'],
   [/^(\d+)% overall match$/, '$1% de compatibilidade geral'],
-  [/^(\d+\/\d+) · flow (\d+) · score (\d+) · level (\d) · (\d+)×$/, '$1 · fluidez $2 · nota $3 · nível $4 · $5×']
+  [/^(\d+\/\d+) · flow (\d+) · score (\d+) · level (\d) · (\d+)×$/, '$1 · fluidez $2 · nota $3 · nível $4 · $5×'],
+  [/^(\d+) interviews? to your next progress report\.$/, 'Faltam $1 entrevista(s) para o próximo relatório de progresso.'],
+  [/^(\d+) interviews? trained · (\d+)\/(\d+) toward the next progress report$/, '$1 entrevista(s) treinada(s) · $2/$3 rumo ao próximo relatório de progresso'],
+
 ];

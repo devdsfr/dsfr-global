@@ -77,12 +77,17 @@ interface NavItem {
               class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-gray-300 hover:bg-white/5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand motion-reduce:transition-none"
             >
               <span aria-hidden="true">{{ item.icon }}</span>
-              {{ item.label }}
+              <span>{{ item.label }}</span>
               @if (item.path === '/interviews' && progress.counter(); as c) {
-                <span class="ml-auto rounded-full px-2 py-0.5 text-[11px] font-semibold"
+                <!-- Interviews in the current 10-interview cycle, labelled so
+                     "0/10" next to "10 interviews trained" isn't a contradiction. -->
+                <span class="ml-auto flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap"
                       [class]="c.in_cycle === 0 && c.total > 0 ? 'bg-emerald-500/20 text-emerald-300' : 'bg-white/10 text-gray-300'"
-                      [attr.title]="'Interview counter'">
-                  {{ c.in_cycle }}/{{ c.cycle_size }}
+                      [attr.title]="c.total + ' ' + (c.total === 1 ? 'interview trained' : 'interviews trained') + ' · ' + c.in_cycle + '/' + c.cycle_size + ' toward the next progress report'">
+                  @if (c.total >= c.cycle_size) {
+                    <span>Cycle</span>&ngsp;<span>{{ cycleNumber(c) }}</span><span aria-hidden="true">·</span>
+                  }
+                  <span>{{ c.in_cycle }}/{{ c.cycle_size }}</span>
                 </span>
               }
             </a>
@@ -173,5 +178,10 @@ export class ShellComponent {
   logout(): void {
     this.auth.logout();
     this.router.navigate(['/auth/login']);
+  }
+
+  /** The cycle being filled now: after 10 interviews, cycle 2 starts at 0/10. */
+  cycleNumber(c: { total: number; cycle_size: number }): number {
+    return Math.floor(c.total / c.cycle_size) + 1;
   }
 }

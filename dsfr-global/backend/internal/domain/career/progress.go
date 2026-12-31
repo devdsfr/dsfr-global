@@ -61,7 +61,12 @@ type ReportAnswer struct {
 
 // ReportStats is the computed part of a report: built from stored scores,
 // with no AI, so it is ready the moment the 10th interview is scored.
+// ReportStatsVersion: bump when the scoring changes; older reports are
+// recomputed from their stored answers when read.
+const ReportStatsVersion = 2
+
 type ReportStats struct {
+	Version         int            `json:"version"`
 	Sessions        int            `json:"sessions"`
 	Answers         int            `json:"answers"`
 	Averages        DimScores      `json:"averages"`

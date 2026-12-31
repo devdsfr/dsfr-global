@@ -93,6 +93,10 @@ func (s *Service) Progress(ctx context.Context, userID uuid.UUID) (*ProgressOver
 
 // ProgressReport returns one full report.
 func (s *Service) ProgressReport(ctx context.Context, userID, id uuid.UUID) (*ProgressReportOutput, error) {
+	// Brings older reports up to the current scoring first.
+	if _, _, err := s.ensureReports(ctx, userID); err != nil {
+		return nil, err
+	}
 	rep, err := s.repo.FindProgressReport(ctx, userID, id)
 	if err != nil {
 		return nil, err
@@ -170,7 +174,31 @@ func (s *Service) ensureReports(ctx context.Context, userID uuid.UUID) ([]career
 	created := false
 	cycles := len(sessions) / career.ReportCycleSize
 	for cycle := 1; cycle <= cycles; cycle++ {
-		if byCycle[cycle] != nil {
+		if old := byCycle[cycle]; old != nil {
+			if old.Stats.Version < career.ReportStatsVersion {
+				// Scoring improved since this report was made: recompute its
+				// numbers from the stored answers (AI corrections are kept).
+				first := (cycle - 1) * career.ReportCycleSize
+				after := time.Time{}
+				if first > 0 {
+					after = sessions[first-1].CreatedAt
+				}
+				cycleSessions := sessions[first : first+career.ReportCycleSize]
+				evals, err := s.repo.ListEvaluationsInRange(ctx, userID, after, cycleSessions[len(cycleSessions)-1].CreatedAt)
+				if err != nil {
+					return nil, nil, err
+				}
+				var prev *career.DimScores
+				if p := byCycle[cycle-1]; p != nil {
+					avg := p.Stats.Averages
+					prev = &avg
+				}
+				old.Stats = buildReportStats(cycleSessions, rescoreEvaluations(evals), prev)
+				if err := s.repo.UpdateProgressReportStats(ctx, userID, old.ID, old.Stats); err != nil {
+					return nil, nil, err
+				}
+				created = true
+			}
 			continue
 		}
 		first := (cycle - 1) * career.ReportCycleSize
@@ -191,7 +219,7 @@ func (s *Service) ensureReports(ctx context.Context, userID uuid.UUID) ([]career
 		}
 		rep := &career.ProgressReport{ID: uuid.New(), UserID: userID, Cycle: cycle,
 			PeriodStart: cycleSessions[0].CreatedAt, PeriodEnd: until,
-			Stats: buildReportStats(cycleSessions, evals, prev)}
+			Stats: buildReportStats(cycleSessions, rescoreEvaluations(evals), prev)}
 		if err := s.repo.SaveProgressReport(ctx, rep); err != nil {
 			return nil, nil, err
 		}
@@ -294,15 +322,51 @@ func classifyTip(tip string) (category, label string, ok bool) {
 	return "", "", false
 }
 
+// rescoreEvaluations re-grades stored answers with the current scorer, so a
+// report never mixes old inflated numbers with new ones.
+func rescoreEvaluations(evals []career.EvaluationDetail) []career.EvaluationDetail {
+	out := append([]career.EvaluationDetail(nil), evals...)
+	for i := range out {
+		e := &out[i]
+		if strings.TrimSpace(e.Transcript) == "" {
+			continue
+		}
+		rubric := append(append([]string{}, e.Covered...), e.Missed...)
+		ls := scoreAnswerLocally(e.ModelAnswer, e.Transcript, rubric)
+		e.Score, e.Fluency, e.Grammar, e.Vocabulary, e.Content = ls.Score, ls.Fluency, ls.Grammar, ls.Vocabulary, ls.Content
+		if len(rubric) > 0 {
+			e.Covered, e.Missed = ls.Covered, ls.Missed
+		}
+		e.Tips = ls.Tips
+	}
+	return out
+}
+
 func buildReportStats(sessions []career.PracticeSession, evals []career.EvaluationDetail, prev *career.DimScores) career.ReportStats {
-	st := career.ReportStats{
+	st := career.ReportStats{Version: career.ReportStatsVersion,
 		Sessions: len(sessions), Answers: len(evals), Previous: prev,
 		Trend: []career.SessionPoint{}, Topics: []career.ReportTopic{},
 		RecurringIssues: []career.ReportIssue{}, MissedPoints: []career.ReportMissed{},
 		Weakest: []career.ReportAnswer{},
 	}
+	// Each session's bar is the average of its re-scored answers (answers of
+	// a session: same interview, after the previous session, up to this one).
+	var prevAt time.Time
 	for _, s := range sessions {
-		st.Trend = append(st.Trend, career.SessionPoint{Date: s.CreatedAt, JobTitle: s.JobTitle, Score: s.Score})
+		score, n := 0, 0
+		for _, e := range evals {
+			if e.InterviewID == s.InterviewID && e.CreatedAt.After(prevAt) && !e.CreatedAt.After(s.CreatedAt.Add(time.Minute)) {
+				score += e.Score
+				n++
+			}
+		}
+		if n > 0 {
+			score /= n
+		} else {
+			score = s.Score
+		}
+		st.Trend = append(st.Trend, career.SessionPoint{Date: s.CreatedAt, JobTitle: s.JobTitle, Score: score})
+		prevAt = s.CreatedAt
 	}
 	if len(evals) == 0 {
 		// Sessions without stored answers (very old data): use session scores.

@@ -81,13 +81,24 @@ const FILTERS_KEY = 'dsfr.sourceJob.filters';
           </div>
         </div>
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <label class="inline-flex items-center gap-3 cursor-pointer select-none">
-            <input type="checkbox" class="h-4 w-4 accent-brand" [(ngModel)]="filters.remote_only" name="remote" />
-            <span class="text-sm">
-              <span class="text-gray-200">Only 100% remote</span>
-              <span class="block text-xs text-gray-400">Off: hybrid and on-site openings show up too.</span>
-            </span>
-          </label>
+          @if (remoteOnlySource()) {
+            <!-- The free source only has remote roles: show the filter as it really is. -->
+            <label class="inline-flex items-center gap-3 select-none opacity-80" title="The free source only lists remote roles">
+              <input type="checkbox" class="h-4 w-4 accent-brand" checked disabled name="remote" />
+              <span class="text-sm">
+                <span class="text-gray-200">Only 100% remote</span>
+                <span class="block text-xs text-gray-400">Always on with the free source. Connect a JSearch key to include hybrid and on-site roles.</span>
+              </span>
+            </label>
+          } @else {
+            <label class="inline-flex items-center gap-3 cursor-pointer select-none">
+              <input type="checkbox" class="h-4 w-4 accent-brand" [(ngModel)]="filters.remote_only" name="remote" />
+              <span class="text-sm">
+                <span class="text-gray-200">Only 100% remote</span>
+                <span class="block text-xs text-gray-400">Off: hybrid and on-site openings show up too.</span>
+              </span>
+            </label>
+          }
           <button type="submit" class="btn-primary" [disabled]="loading()">{{ loading() ? 'Searching…' : '🔎 Search' }}</button>
         </div>
 
@@ -119,16 +130,24 @@ const FILTERS_KEY = 'dsfr.sourceJob.filters';
             {{ r.source === 'jsearch' ? 'Using Google for Jobs (JSearch)' : 'Using the free source (Himalayas)' }}
           </p>
           @if (jobs().length) {
-            <p class="text-gray-400">{{ jobs().length }} {{ jobs().length === 1 ? 'opening' : 'openings' }}</p>
+            <p class="text-gray-400"><span>{{ jobs().length }}</span>&ngsp;<span>{{ jobs().length === 1 ? 'opening' : 'openings' }}</span></p>
           }
         </div>
-        @if (r.note === 'free_source_remote_only') {
+        @if (widenedFrom(); as before) {
+          <div class="card !py-3 mb-4 border-amber-400/30 bg-amber-500/5 text-sm flex flex-wrap items-center justify-between gap-2" role="status">
+            <p class="text-amber-200">
+              <span>No openings matched your filters, so the search was widened:</span>&ngsp;<strong>{{ widenedText() }}</strong>
+            </p>
+            <button type="button" class="text-xs underline text-gray-300 hover:text-white" (click)="restoreFilters(before)">Back to my filters</button>
+          </div>
+        }
+        @if (r.note === 'free_source_remote_only' && !remoteOnlySource()) {
           <p class="text-xs text-amber-300/90 mb-4">
             The free source only lists 100% remote openings. Connect a JSearch key in the source settings to include hybrid roles from LinkedIn, Indeed and others.
           </p>
         }
 
-        @if (!jobs().length) {
+        @if (!jobs().length && !loading()) {
           <div class="card text-center py-12">
             <p class="text-4xl mb-3" aria-hidden="true">🔎</p>
             <p class="text-sm text-gray-400">No openings found. Try fewer words, another country or a longer period.</p>
@@ -273,14 +292,47 @@ export class SourceJobComponent implements OnInit {
     });
   }
 
-  search(page: number): void {
+  /** No JSearch key: the free source only has fully remote roles. */
+  remoteOnlySource(): boolean {
+    return !this.settings()?.has_key;
+  }
+
+  /** The filters the user had before an empty search was widened. */
+  readonly widenedFrom = signal<JobSearchFilters | null>(null);
+
+  widenedText(): string {
+    const a = this.result()?.applied;
+    if (!a) return '';
+    const parts: string[] = [];
+    if (a.widened.includes('keywords')) parts.push(a.keywords ? `“${a.keywords}”` : this.i18n.t('all recent roles'));
+    if (a.widened.includes('country')) parts.push(this.i18n.t('any country'));
+    if (a.widened.includes('date')) parts.push(this.i18n.t('last month'));
+    return parts.join(' · ');
+  }
+
+  restoreFilters(before: JobSearchFilters): void {
+    this.widenedFrom.set(null);
+    this.filters = { ...before };
+    this.search(1, true);
+  }
+
+  search(page: number, exact = false): void {
     this.loading.set(true);
     this.error.set(null);
-    const f = { ...this.filters, page };
+    if (page === 1 && !exact) this.widenedFrom.set(null);
+    if (this.remoteOnlySource()) this.filters.remote_only = true;
+    const f = { ...this.filters, page, exact };
     this.saveFilters();
     this.practice.searchJobs(f).subscribe({
       next: (r) => {
         this.loading.set(false);
+        if (r.applied && page === 1) {
+          // Show the filters that actually produced these results, so what
+          // is on screen matches what was searched (and "Load more" agrees).
+          this.widenedFrom.set({ ...this.filters });
+          this.filters = { ...this.filters, q: r.applied.keywords, country: r.applied.country, date_posted: r.applied.date_posted };
+          this.saveFilters();
+        }
         this.result.set(r);
         this.jobs.set(page === 1 ? r.jobs : [...this.jobs(), ...r.jobs.filter((j) => !this.jobs().some((x) => x.id === j.id))]);
       },
@@ -379,7 +431,7 @@ export class SourceJobComponent implements OnInit {
   }
 
   private savedFilters(): JobSearchFilters {
-    const defaults: JobSearchFilters = { q: '', country: 'US', remote_only: false, date_posted: 'week', page: 1 };
+    const defaults: JobSearchFilters = { q: '', country: 'US', remote_only: false, date_posted: 'month', page: 1 };
     try {
       const raw = localStorage.getItem(FILTERS_KEY);
       return raw ? { ...defaults, ...JSON.parse(raw), page: 1 } : defaults;

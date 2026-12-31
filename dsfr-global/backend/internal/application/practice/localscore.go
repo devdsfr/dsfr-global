@@ -227,6 +227,12 @@ func scoreAnswerLocally(expected, transcript string, rubric []string) localScore
 	if len(terms) > 0 {
 		content = clamp(len(covered) * 100 / len(terms))
 	}
+	// relevance: how much of the model answer's substance was said (-1 when
+	// there is no model answer to compare with).
+	relevance := -1
+	if len(terms) > 0 {
+		relevance = content
+	}
 
 	// Rubric points, when present, are the real content signal: each point is a
 	// phrase, and it counts as covered when most of its words were said.
@@ -234,7 +240,7 @@ func scoreAnswerLocally(expected, transcript string, rubric []string) localScore
 		hits := 0
 		rubricMissed := []string{}
 		for _, point := range rubric {
-			pointTerms := keyTerms(point)
+			pointTerms := contentTerms(point)
 			if len(pointTerms) == 0 {
 				continue
 			}
@@ -355,6 +361,26 @@ func scoreAnswerLocally(expected, transcript string, rubric []string) localScore
 	}
 	grammar = clamp(grammar)
 
+	// --- Coherence: language can't outscore substance ---
+	// A recognizer transcript unrelated to the question can read as fluent,
+	// grammatical English. Fluency and grammar are capped by how much of the
+	// expected substance was actually said, so a report never shows 92 fluency
+	// next to 7 content.
+	if relevance < 0 && len(rubric) > 0 {
+		relevance = content
+	} else if relevance >= 0 && len(rubric) > 0 {
+		relevance = max(relevance, content)
+	}
+	if relevance >= 0 {
+		limit := languageCap(relevance)
+		if fluency > limit {
+			fluency = limit
+		}
+		if grammar > limit {
+			grammar = limit
+		}
+	}
+
 	// --- Content tips ---
 	if len(missed) > 0 {
 		shown := missed
@@ -383,4 +409,36 @@ func scoreAnswerLocally(expected, transcript string, rubric []string) localScore
 		Missed:     missed,
 		Tips:       tips,
 	}
+}
+
+// rubricMetaWords describe what a point asks for, not what the candidate
+// should say: "Demonstrates openness to code review" is about "openness",
+// "code", "review".
+var rubricMetaWords = map[string]bool{
+	"demonstrates": true, "demonstrate": true, "addresses": true, "address": true, "explains": true, "explain": true,
+	"mentions": true, "mention": true, "describes": true, "describe": true, "shows": true, "show": true,
+	"gives": true, "give": true, "provides": true, "provide": true, "highlights": true, "highlight": true,
+	"discusses": true, "discuss": true, "references": true, "includes": true, "include": true, "states": true,
+	"acknowledges": true, "acknowledge": true, "connects": true, "connect": true, "considers": true,
+	"consider": true, "defines": true, "define": true, "distinguishes": true, "distinguish": true,
+	"avoids": true, "avoid": true, "identifies": true, "identify": true, "outlines": true, "outline": true,
+	"specific": true, "concrete": true, "example": true, "examples": true, "clearly": true, "clear": true,
+	"candidate": true, "answer": true, "mentioning": true, "explaining": true, "taken": true, "steps": true,
+}
+
+// contentTerms are a rubric point's key terms without the meta words.
+func contentTerms(point string) []string {
+	var out []string
+	for _, t := range keyTerms(point) {
+		if !rubricMetaWords[t] {
+			out = append(out, t)
+		}
+	}
+	return out
+}
+
+// languageCap: the highest fluency/grammar an answer can get for a given
+// relevance (0 → 40, 50 → 70, 100 → 100).
+func languageCap(relevance int) int {
+	return 40 + clamp(relevance)*60/100
 }

@@ -3,6 +3,7 @@ package practice
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"math/rand"
 	"strings"
 	"time"
@@ -115,7 +116,25 @@ func (s *Service) SaveAISettings(ctx context.Context, userID uuid.UUID, in AISet
 
 // GetAISettings fetches the user's provider config (key included; handler masks it).
 func (s *Service) GetAISettings(ctx context.Context, userID uuid.UUID) (*career.AISettings, error) {
-	return s.repo.FindAISettingsByUser(ctx, userID)
+	set, err := s.repo.FindAISettingsByUser(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	s.dropInvalidModel(ctx, set)
+	return set, nil
+}
+
+// dropInvalidModel clears a saved model that can't be a model name (e.g. a
+// number the browser autofilled before the field was validated): the
+// provider's default is used and the user doesn't have to re-enter the key.
+func (s *Service) dropInvalidModel(ctx context.Context, set *career.AISettings) {
+	if set == nil || ai.ValidModelName(set.Model) {
+		return
+	}
+	set.Model = ""
+	if err := s.repo.UpsertAISettings(ctx, set); err != nil {
+		slog.Warn("could not clear an invalid AI model", "user", set.UserID, "error", err)
+	}
 }
 
 // completerFor resolves the LLM to use: the user's own key first, then the
@@ -123,6 +142,7 @@ func (s *Service) GetAISettings(ctx context.Context, userID uuid.UUID) (*career.
 func (s *Service) completerFor(ctx context.Context, userID uuid.UUID) (Completer, error) {
 	set, err := s.repo.FindAISettingsByUser(ctx, userID)
 	if err == nil && set.APIKey != "" {
+		s.dropInvalidModel(ctx, set)
 		return ai.ForProvider(set.Provider, set.APIKey, set.Model)
 	}
 	return s.llm, nil

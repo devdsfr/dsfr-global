@@ -66,6 +66,7 @@ type Repository interface {
 	// ListEvaluationsInRange returns answers scored in (after, until].
 	ListEvaluationsInRange(ctx context.Context, userID uuid.UUID, after, until time.Time) ([]EvaluationDetail, error)
 	// SaveProgressReport is a no-op when the cycle already has a report.
+	UpdateProgressReportStats(ctx context.Context, userID, id uuid.UUID, stats ReportStats) error
 	SaveProgressReport(ctx context.Context, r *ProgressReport) error
 	ListProgressReports(ctx context.Context, userID uuid.UUID) ([]ProgressReport, error)
 	FindProgressReport(ctx context.Context, userID, id uuid.UUID) (*ProgressReport, error)

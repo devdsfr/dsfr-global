@@ -1,3 +1,4 @@
+import { SkeletonCardComponent } from '../../shared/ui/skeleton-card.component';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { forkJoin, of } from 'rxjs';
@@ -20,7 +21,7 @@ const MISSION_ICONS: Record<JourneyMission['kind'], string> = {
 @Component({
   selector: 'app-journey',
   standalone: true,
-  imports: [RouterLink],
+  imports: [SkeletonCardComponent, RouterLink],
   template: `
     <div class="p-4 sm:p-8 max-w-5xl mx-auto">
       <header class="mb-8">
@@ -33,9 +34,9 @@ const MISSION_ICONS: Record<JourneyMission['kind'], string> = {
 
       @if (loading()) {
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
-          <div class="card h-28 animate-pulse"></div><div class="card h-28 animate-pulse"></div><div class="card h-28 animate-pulse"></div>
+          <app-skeleton-card [lines]="2" [heading]="false" /><app-skeleton-card [lines]="2" [heading]="false" /><app-skeleton-card [lines]="2" [heading]="false" />
         </div>
-        <div class="card h-64 animate-pulse"></div>
+        <app-skeleton-card [lines]="6" />
       } @else if (error()) {
         <div class="card text-center py-12">
           <p class="text-red-400 text-sm mb-4" role="alert">{{ error() }}</p>

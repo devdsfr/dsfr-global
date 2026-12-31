@@ -137,3 +137,22 @@ func TestJobSourceIntegration(t *testing.T) {
 		t.Fatal("key not deleted")
 	}
 }
+
+func TestWidenSearch(t *testing.T) {
+	if got := simplerKeywords("Java or Go backend engineer"); got != "Java backend" {
+		t.Errorf("simpler: %q", got)
+	}
+	if got := simplerKeywords("Senior Golang Developer"); got != "Golang" {
+		t.Errorf("simpler: %q", got)
+	}
+	steps := widenSearch(jobsource.Query{Keywords: "Java or Go backend engineer", Country: "US", DatePosted: "week", Page: 1})
+	if len(steps) != 5 {
+		t.Fatalf("steps: %+v", steps)
+	}
+	last := steps[len(steps)-1].query
+	if steps[0].query.Keywords != "Java backend" || steps[0].query.Country != "US" ||
+		steps[1].query.Country != "" || steps[2].query.DatePosted != "month" ||
+		steps[3].query.Keywords != "Java" || last.Keywords != "" || last.Page != 1 {
+		t.Fatalf("order: %+v", steps)
+	}
+}

@@ -147,6 +147,14 @@ Quando tudo fica verde, o nível sobe sozinho e a tela comemora ("você já não
 
 **Histórico.** A tela Níveis de flow mostra os três módulos lado a lado com o gráfico dos últimos 90 dias (fluidez e nota por dia, pontos coloridos pelo nível). Na primeira subida da API após esta versão, os treinos anteriores entram no histórico (tentativas faladas e respostas de entrevista, estas como nível 1 e sem tempo).
 
+## Source Job: busca que nunca abre vazia
+
+A busca padrão usa as palavras do currículo (ex.: "Java or Go backend engineer"), EUA e último mês. Se a primeira página volta vazia, o servidor amplia em etapas — menos palavras ("Java backend"), qualquer país, último mês, só a linguagem, todas as vagas recentes — até achar vagas, e responde com `applied` (o que foi ampliado). A tela mostra os filtros que realmente trouxeram os resultados, explica a ampliação e oferece "Voltar aos meus filtros" (busca exata, `exact=true`). Sem chave do JSearch, "Só 100% remotas" aparece ligado e travado (a fonte grátis só tem remotas) e vagas cuja descrição pede presença são descartadas.
+
+## Relatório de progresso: notas coerentes
+
+As notas do relatório saem do avaliador local, recalculado a partir das respostas guardadas (`ReportStatsVersion`; relatórios antigos são recalculados ao abrir, mantendo as correções da IA). Pontos da rubrica são comparados pelos termos de conteúdo (sem verbos descritivos como "demonstrates", "explains"), e fluência/gramática têm um teto pela relevância da resposta (40 + 60% da cobertura da resposta modelo), para o relatório nunca mostrar fluência 92 ao lado de conteúdo 7. A barra de cada entrevista é a média das suas respostas recalculadas.
+
 ## Respostas da IA em JSON (robustez)
 
 Toda geração que espera JSON (roteiro de entrevista, relatório de progresso, GAP, Prep Pack, Debrief, Resume Match, Daily Practice, Resume Talk, correção de fala) passa por `completeJSON` (`application/practice/aijson.go`):

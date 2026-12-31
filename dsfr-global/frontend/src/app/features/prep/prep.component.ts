@@ -1,3 +1,4 @@
+import { SkeletonCardComponent } from '../../shared/ui/skeleton-card.component';
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { of } from 'rxjs';
@@ -9,7 +10,7 @@ import { PracticeService } from '../../core/services/practice.service';
 @Component({
   selector: 'app-prep',
   standalone: true,
-  imports: [RouterLink],
+  imports: [SkeletonCardComponent, RouterLink],
   template: `
     <div class="p-4 sm:p-8 max-w-4xl mx-auto">
       <header class="mb-8">
@@ -22,7 +23,7 @@ import { PracticeService } from '../../core/services/practice.service';
       </header>
 
       @if (loading()) {
-        <div class="card h-32 animate-pulse"></div>
+        <app-skeleton-card [lines]="3" />
       } @else if (jobs().length === 0) {
         <div class="card text-center py-14">
           <p class="text-4xl mb-3">🎯</p>
