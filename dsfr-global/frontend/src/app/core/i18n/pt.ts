@@ -786,7 +786,29 @@ export const PT_DICTIONARY: Record<string, string> = {
   'Loading': 'Carregando',
 
   // ---- Daily Practice / Resume Talk ----------------------------------------
-  'These corrections were written in English, before the site was in Portuguese. "Regenerate" writes them again in Portuguese.': 'Estas correções foram escritas em inglês, antes de o site estar em português. "Gerar de novo" escreve de novo em português.'
+  'These corrections were written in English, before the site was in Portuguese. "Regenerate" writes them again in Portuguese.': 'Estas correções foram escritas em inglês, antes de o site estar em português. "Gerar de novo" escreve de novo em português.',
+
+  // ---- Daily Practice / Resume Talk ----------------------------------------
+  'Speak': 'Falar',
+  'Stop': 'Parar',
+  'Listening… tell how your daily went (yesterday, today, blockers). Press Stop when you finish.': 'Ouvindo… conte como foi sua daily (ontem, hoje, bloqueios). Clique em Parar quando terminar.',
+  'Your browser has no speech recognition, so dictation is off. Use Chrome or Edge to speak your dailies.': 'Seu navegador não tem reconhecimento de voz, então o ditado está desligado. Use o Chrome ou o Edge para falar suas dailies.',
+  'Save draft': 'Salvar rascunho',
+  'No speech detected. Check your microphone and try again.': 'Nenhuma fala detectada. Confira o microfone e tente de novo.',
+  'Speech recognition needs an internet connection. Try again.': 'O reconhecimento de voz precisa de internet. Tente de novo.',
+
+  // ---- Daily Practice / Resume Talk ----------------------------------------
+  'Listen': 'Ouvir',
+  'Listen and answer': 'Ouvir e responder',
+  'The team lead asks, then the microphone turns on for your answer': 'O líder do time pergunta e depois o microfone liga para a sua resposta',
+  'The team lead is asking… the microphone turns on when the question ends.': 'O líder do time está perguntando… o microfone liga quando a pergunta terminar.',
+
+  // ---- Daily Practice / Resume Talk ----------------------------------------
+  'Going to the next daily:': 'Indo para a próxima daily:',
+  'in': 'em',
+  'Go now': 'Ir agora',
+  'Stay here': 'Ficar aqui',
+  '🎉 All of today\'s dailies are practiced. Repeat any of them, or come back tomorrow to keep the streak.': '🎉 Todas as dailies de hoje foram treinadas. Repita qualquer uma ou volte amanhã para manter a sequência.'
 };
 
 /**
@@ -849,5 +871,6 @@ export const PT_PATTERNS: Array<[RegExp, string]> = [
   [/^(\d+\/\d+) · flow (\d+) · score (\d+) · level (\d) · (\d+)×$/, '$1 · fluidez $2 · nota $3 · nível $4 · $5×'],
   [/^(\d+) interviews? to your next progress report\.$/, 'Faltam $1 entrevista(s) para o próximo relatório de progresso.'],
   [/^(\d+) interviews? trained · (\d+)\/(\d+) toward the next progress report$/, '$1 entrevista(s) treinada(s) · $2/$3 rumo ao próximo relatório de progresso'],
-
+  [/^Dictate in Portuguese — (.+)$/, 'Ditar em português — $1'],
+  [/^Stop dictating — (.+)$/, 'Parar o ditado — $1']
 ];

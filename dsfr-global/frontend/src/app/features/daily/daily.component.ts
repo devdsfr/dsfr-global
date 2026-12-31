@@ -68,12 +68,38 @@ const DRAFT_GOAL_MS = 120_000;
               <div class="grid md:grid-cols-3 gap-3">
                 @for (team of teams(); track $index; let i = $index) {
                   <div>
-                    <label class="label" [for]="'notes-' + i">{{ team }}</label>
+                    <div class="flex items-center justify-between gap-2 mb-1.5">
+                      <label class="label !mb-0" [for]="'notes-' + i">{{ team }}</label>
+                      @if (dictationSupported) {
+                        <!-- Speak the daily in Portuguese: transcribed into the field, saved when you stop. -->
+                        <button type="button"
+                                class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition-colors disabled:opacity-40"
+                                [class]="dictating() === i ? 'border-red-400/60 bg-red-500/15 text-red-300' : 'border-surface-border text-gray-300 hover:border-brand hover:text-white'"
+                                [disabled]="busy() || (dictating() !== null && dictating() !== i)"
+                                [attr.aria-pressed]="dictating() === i"
+                                [attr.aria-label]="(dictating() === i ? 'Stop dictating — ' : 'Dictate in Portuguese — ') + team"
+                                (click)="toggleDictation(i)">
+                          @if (dictating() === i) {
+                            <span class="h-2 w-2 rounded-full bg-red-400 animate-pulse" aria-hidden="true"></span><span>Stop</span>
+                          } @else {
+                            <span aria-hidden="true">🎙</span><span>Speak</span>
+                          }
+                        </button>
+                      }
+                    </div>
                     <textarea [id]="'notes-' + i" class="input min-h-[120px] text-sm" [(ngModel)]="notes[i]" (input)="startDraftClock()"
+                              [readonly]="dictating() === i"
+                              [class.ring-2]="dictating() === i" [class.ring-red-400]="dictating() === i"
                               placeholder="Ontem: … · Hoje: … · Bloqueios: …"></textarea>
+                    @if (dictating() === i) {
+                      <p class="text-xs text-red-300 mt-1" aria-live="polite">Listening… tell how your daily went (yesterday, today, blockers). Press Stop when you finish.</p>
+                    }
                   </div>
                 }
               </div>
+              @if (!dictationSupported) {
+                <p class="text-xs text-amber-300 mt-2">Your browser has no speech recognition, so dictation is off. Use Chrome or Edge to speak your dailies.</p>
+              }
               <details class="mt-3">
                 <summary class="text-xs text-gray-400 cursor-pointer">Rename the dailies</summary>
                 <div class="flex flex-wrap items-end gap-2 mt-2">
@@ -89,6 +115,9 @@ const DRAFT_GOAL_MS = 120_000;
               <div class="flex flex-wrap items-center gap-3 mt-4">
                 <button type="button" class="btn-primary" (click)="prepare(false)" [disabled]="busy() || !hasNotes()">
                   @if (busy()) { <span>Preparing your English version…</span> } @else { <span>Save and prepare training</span> }
+                </button>
+                <button type="button" class="btn-secondary" (click)="saveDraft()" [disabled]="busy() || savingDraft() || dictating() !== null">
+                  @if (savingDraft()) { <span>Saving…</span> } @else { <span>Save draft</span> }
                 </button>
                 @if (view()?.prepared) {
                   <button type="button" class="btn-secondary" (click)="prepare(true)" [disabled]="busy()">↻ Regenerate English version</button>
@@ -124,7 +153,21 @@ const DRAFT_GOAL_MS = 120_000;
                 }
               </div>
               @if (selected(); as it) {
-                <app-speaking-drill [item]="it" [progress]="level()"
+                @if (advanceIn() !== null && nextItem(); as nx) {
+                  <div class="mb-4 rounded-lg border border-brand/40 bg-brand/10 px-4 py-2.5 text-sm flex flex-wrap items-center justify-between gap-2" role="status" aria-live="polite">
+                    <span><span>Going to the next daily:</span>&ngsp;<strong>{{ nx.team }}</strong>&ngsp;<span>in</span>&ngsp;<span class="tabular-nums">{{ advanceIn() }}s</span><span>…</span></span>
+                    <span class="flex gap-3">
+                      <button type="button" class="text-brand hover:text-brand-hover font-medium" (click)="goNext()">Go now</button>
+                      <button type="button" class="text-gray-300 hover:text-white" (click)="cancelAdvance()">Stay here</button>
+                    </span>
+                  </div>
+                }
+                @if (allDone()) {
+                  <div class="mb-4 rounded-lg border border-emerald-400/40 bg-emerald-500/10 px-4 py-2.5 text-sm text-emerald-200" role="status">
+                    🎉 All of today's dailies are practiced. Repeat any of them, or come back tomorrow to keep the streak.
+                  </div>
+                }
+                <app-speaking-drill [item]="it" [progress]="level()" (done)="scheduleNext()"
                                     (itemChange)="onItemChange($event)" (practiced)="level.set($event.progress); startSession(); loadStats(); loadHistory()" />
               }
             </section>
@@ -200,6 +243,8 @@ export class DailyComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.cancelAdvance();
+    this.recognition?.abort?.();
     if (this.tick) clearInterval(this.tick);
   }
 
@@ -212,6 +257,82 @@ export class DailyComponent implements OnInit, OnDestroy {
     if (!day || day === this.day() || day > this.today) return;
     this.day.set(day);
     this.load();
+  }
+
+  /** Browser speech recognition (Chrome/Edge) for dictating the drafts. */
+  readonly dictationSupported = !!((window as any).SpeechRecognition ?? (window as any).webkitSpeechRecognition);
+  /** Index of the field being dictated, or null. */
+  readonly dictating = signal<number | null>(null);
+  readonly savingDraft = signal(false);
+  private recognition: any = null;
+
+  toggleDictation(i: number): void {
+    if (this.dictating() === i) {
+      this.recognition?.stop();
+      return;
+    }
+    const SR = (window as any).SpeechRecognition ?? (window as any).webkitSpeechRecognition;
+    if (!SR || this.dictating() !== null) return;
+    this.error.set('');
+    this.startDraftClock();
+    const rec = new SR();
+    rec.lang = 'pt-BR';
+    rec.continuous = true;
+    rec.interimResults = true;
+    // What was already in the field stays; the dictation is appended to it.
+    const base = (this.notes[i] ?? '').trim();
+    let finalText = '';
+    rec.onresult = (e: any) => {
+      let interim = '';
+      for (let k = e.resultIndex; k < e.results.length; k++) {
+        const t = e.results[k][0].transcript.trim();
+        if (e.results[k].isFinal) finalText += (finalText ? ' ' : '') + t;
+        else interim += (interim ? ' ' : '') + t;
+      }
+      this.notes[i] = [base, finalText, interim].filter(Boolean).join(' ');
+    };
+    rec.onerror = (e: any) => {
+      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+        this.error.set('Microphone blocked. Allow it in the browser and try again.');
+      } else if (e.error === 'no-speech') {
+        this.error.set('No speech detected. Check your microphone and try again.');
+      } else if (e.error === 'network') {
+        this.error.set('Speech recognition needs an internet connection. Try again.');
+      }
+    };
+    rec.onend = () => {
+      this.recognition = null;
+      this.dictating.set(null);
+      this.notes[i] = [base, finalText].filter(Boolean).join(' ').trim();
+      // Saved right away: what you said is never lost.
+      if (finalText) this.saveDraft();
+    };
+    this.recognition = rec;
+    this.dictating.set(i);
+    rec.start();
+  }
+
+  /** Saves the Portuguese drafts as they are, without asking the AI. */
+  saveDraft(): void {
+    if (!this.hasNotes()) return;
+    const day = this.day();
+    const payload = this.teams().map((team, k) => ({ team, notes_pt: (this.notes[k] ?? '').trim() }));
+    this.savingDraft.set(true);
+    this.speaking.saveDailyNotes(day, payload).subscribe({
+      next: (v) => {
+        this.savingDraft.set(false);
+        // Keep what is on screen (another field may have been typed meanwhile).
+        const local = [...this.notes];
+        this.apply(v);
+        this.notes = local;
+        this.savedAt.set(Date.now());
+        this.loadHistory();
+      },
+      error: (e) => {
+        this.savingDraft.set(false);
+        this.error.set(e?.error?.error ?? 'Could not save your notes.');
+      }
+    });
   }
 
   hasNotes(): boolean {
@@ -264,7 +385,52 @@ export class DailyComponent implements OnInit, OnDestroy {
     });
   }
 
+  /** Seconds until moving to the next daily after a scored round, or null. */
+  readonly advanceIn = signal<number | null>(null);
+  readonly allDone = signal(false);
+  private advanceTimer: ReturnType<typeof setInterval> | null = null;
+
+  /** Next daily in tab order not practiced yet (wrapping around), if any. */
+  nextItem(): SpeechItem | null {
+    const list = this.items();
+    const cur = list.findIndex((x) => x.id === this.selected()?.id);
+    for (let k = 1; k < list.length; k++) {
+      const cand = list[(cur + k) % list.length];
+      if (!cand.attempts && cand.id !== this.selected()?.id) return cand;
+    }
+    return null;
+  }
+
+  /** After a scored round, move on by itself (a short pause to read the score). */
+  scheduleNext(): void {
+    this.cancelAdvance();
+    if (!this.nextItem()) {
+      this.allDone.set(this.items().length > 0 && this.items().every((x) => x.attempts > 0));
+      return;
+    }
+    this.advanceIn.set(3);
+    this.advanceTimer = setInterval(() => {
+      const left = (this.advanceIn() ?? 0) - 1;
+      if (left <= 0) this.goNext();
+      else this.advanceIn.set(left);
+    }, 1000);
+  }
+
+  goNext(): void {
+    const nx = this.nextItem();
+    this.cancelAdvance();
+    if (nx) this.select(nx);
+  }
+
+  cancelAdvance(): void {
+    if (this.advanceTimer) clearInterval(this.advanceTimer);
+    this.advanceTimer = null;
+    this.advanceIn.set(null);
+  }
+
   select(it: SpeechItem): void {
+    this.cancelAdvance();
+    this.allDone.set(false);
     this.selected.set(it);
     this.startSession();
   }
@@ -295,6 +461,15 @@ export class DailyComponent implements OnInit, OnDestroy {
   }
 
   private load(): void {
+    this.cancelAdvance();
+    this.allDone.set(false);
+    // Changing day mid-dictation: drop it rather than write into another day.
+    if (this.recognition) {
+      this.recognition.onend = null;
+      this.recognition.abort?.();
+      this.recognition = null;
+      this.dictating.set(null);
+    }
     this.loading.set(true);
     this.error.set('');
     this.draftStart = 0;

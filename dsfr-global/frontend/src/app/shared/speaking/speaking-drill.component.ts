@@ -47,8 +47,29 @@ const LONG_PAUSE_MS = 2500;
 
       <!-- What to say -->
       <div class="rounded-xl border border-surface-border bg-surface/60 p-4">
-        <p class="text-xs uppercase tracking-wide text-gray-400 mb-1">Question</p>
+        <div class="flex flex-wrap items-start justify-between gap-2 mb-1">
+          <p class="text-xs uppercase tracking-wide text-gray-400">Question</p>
+          @if (it.prompt) {
+            <!-- Hear it the way the team lead asks it, to get used to the sound. -->
+            <div class="flex flex-wrap gap-2">
+              <button type="button" class="inline-flex items-center gap-1.5 rounded-full border border-surface-border px-2.5 py-1 text-xs text-gray-200 hover:border-brand disabled:opacity-40"
+                      [disabled]="recording()" (click)="listenQuestion(false)" [attr.aria-pressed]="asking() === 'listen'">
+                <span aria-hidden="true">{{ asking() === 'listen' ? '⏸' : '🔊' }}</span><span>{{ asking() === 'listen' ? 'Stop' : 'Listen' }}</span>
+              </button>
+              @if (micSupported) {
+                <button type="button" class="inline-flex items-center gap-1.5 rounded-full border border-brand/50 bg-brand/10 px-2.5 py-1 text-xs text-brand hover:bg-brand/20 disabled:opacity-40"
+                        [disabled]="recording() || saving()" (click)="listenQuestion(true)" [attr.aria-pressed]="asking() === 'answer'"
+                        title="The team lead asks, then the microphone turns on for your answer">
+                  <span aria-hidden="true">▶</span><span>Listen and answer</span>
+                </button>
+              }
+            </div>
+          }
+        </div>
         <p class="text-sm text-gray-200" data-i18n-skip>{{ it.prompt }}</p>
+        @if (asking() === 'answer') {
+          <p class="text-xs text-brand mt-1" aria-live="polite">The team lead is asking… the microphone turns on when the question ends.</p>
+        }
         @if (!it.script && support() < 4) {
           <p class="text-sm text-amber-300 mt-3">There is no English version yet. Prepare it first, or train with no draft.</p>
         } @else {
@@ -228,12 +249,16 @@ export class SpeakingDrillComponent implements OnDestroy {
   readonly itemChange = output<SpeechItem>();
   /** Fired after every scored attempt; the result carries the module's new level. */
   readonly practiced = output<AttemptResult>();
+  /** The item's round is over (answer scored, and its follow-up when one is asked). */
+  readonly done = output<AttemptResult>();
 
   readonly levels = LEVELS;
   readonly lockedHint = 'Locked — reach the goals of your current level first';
   readonly micSupported = !!((window as any).SpeechRecognition ?? (window as any).webkitSpeechRecognition);
 
   readonly support = signal<ScaffoldLevel>(1);
+  /** The question is being read aloud: just listening, or then answering. */
+  readonly asking = signal<'listen' | 'answer' | null>(null);
   readonly recording = signal(false);
   readonly saving = signal(false);
   readonly correcting = signal(false);
@@ -370,8 +395,9 @@ export class SpeakingDrillComponent implements OnDestroy {
         this.practiced.emit(r);
         this.clearRecording();
         // High levels: the tech lead asks something unexpected right away, so
-        // the answer can't be a memorised script.
+        // the answer can't be a memorised script. The round ends after it.
         if (!followUp && this.support() >= 3 && this.item().follow_ups.length) this.askFollowUp();
+        else this.done.emit(r);
       },
       error: (e) => {
         this.saving.set(false);
@@ -413,6 +439,40 @@ export class SpeakingDrillComponent implements OnDestroy {
     this.followUp.set(null);
     this.followResult.set(null);
     this.error.set('');
+  }
+
+  /**
+   * Reads the question aloud like the team lead in a stand-up. With answer,
+   * the microphone starts as soon as the question ends — like the real thing.
+   */
+  listenQuestion(answer: boolean): void {
+    if (this.asking() === 'listen' && !answer) {
+      speechSynthesis.cancel();
+      this.asking.set(null);
+      return;
+    }
+    const prompt = this.item().prompt;
+    if (!prompt || this.recording()) return;
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(prompt);
+    u.lang = 'en-US';
+    u.rate = 0.95;
+    const voices = speechSynthesis.getVoices().filter((v) => v.lang.startsWith('en'));
+    // Prefer a natural US voice when the browser has one.
+    const voice = voices.find((v) => /natural|neural|google us|samantha|aria|jenny/i.test(v.name)) ?? voices.find((v) => v.lang === 'en-US') ?? voices[0];
+    if (voice) u.voice = voice;
+    this.asking.set(answer ? 'answer' : 'listen');
+    const done = () => {
+      const wasAnswer = this.asking() === 'answer';
+      this.asking.set(null);
+      if (wasAnswer && answer && !this.recording()) {
+        this.reset();
+        this.toggleRecording();
+      }
+    };
+    u.onend = done;
+    u.onerror = () => this.asking.set(null);
+    speechSynthesis.speak(u);
   }
 
   speak(text: string): void {
